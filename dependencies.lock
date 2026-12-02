@@ -1,0 +1,21 @@
+dependencies:
+  abobija/rc522:
+    component_hash: 8c33f9cf3c1baecece85d74a1ed59905432cef7ac3587c174713b5b6b5c602f6
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 4.0.1
+  idf:
+    source:
+      type: idf
+    version: 5.5.2
+direct_dependencies:
+- abobija/rc522
+- idf
+manifest_hash: d473c4a118df79694616d7b6c712350c6cc7d942480c18ce6c20f9bdea48dd96
+target: esp32
+version: 2.0.0

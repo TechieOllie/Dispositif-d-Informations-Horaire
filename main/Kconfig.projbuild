@@ -1,0 +1,76 @@
+menu "Dispositif d'Informations Horaire"
+
+    menu "Network"
+        config DIH_WIFI_SSID
+            string "Wi-Fi SSID"
+            default ""
+        config DIH_WIFI_PASSWORD
+            string "Wi-Fi password"
+            default ""
+        config DIH_TIMEZONE
+            string "Time zone (POSIX TZ)"
+            default "CET-1CEST,M3.5.0,M10.5.0/3"
+            help
+                The clock is set from the API's UnixTimeStamp, and course
+                times are local time, so this has to be the school's zone.
+    endmenu
+
+    menu "Planning"
+        config DIH_API_URL
+            string "Planning API URL (%d = room id)"
+            default "http://reverse-proxy.eseo.fr/API-SP/API/planning/salles/%d"
+        config DIH_REFRESH_MINUTES
+            int "Refresh interval (minutes)"
+            range 1 1440
+            default 5
+            help
+                How often the planning is fetched. The e-paper is only
+                redrawn when what it shows has changed.
+        config DIH_MENU_TIMEOUT_S
+            int "Leave the maintenance menu after (seconds idle)"
+            range 10 3600
+            default 120
+    endmenu
+
+    menu "RFID"
+        config DIH_ADMIN_UIDS
+            string "Admin card UIDs"
+            default ""
+            help
+                Comma-separated card UIDs allowed to open the maintenance
+                menu, in hex, as the log prints them when a card is scanned
+                (separators are ignored: "06 35 23 D4", "06:35:23:D4" and
+                "063523D4" are the same). Empty accepts any card.
+        config DIH_RC522_MISO
+            int "RC522 MISO"
+            default 19
+        config DIH_RC522_MOSI
+            int "RC522 MOSI"
+            default 23
+        config DIH_RC522_SCK
+            int "RC522 SCK"
+            default 18
+        config DIH_RC522_SDA
+            int "RC522 SDA (CS)"
+            default 5
+        config DIH_RC522_RST
+            int "RC522 RST (-1 = not connected, soft reset)"
+            default -1
+    endmenu
+
+    menu "Buttons"
+        config DIH_BUTTON_UP
+            int "Up"
+            default 26
+        config DIH_BUTTON_DOWN
+            int "Down"
+            default 25
+        config DIH_BUTTON_SELECT
+            int "Select"
+            default 17
+        config DIH_BUTTON_BACK
+            int "Back"
+            default 16
+    endmenu
+
+endmenu
