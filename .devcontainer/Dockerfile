@@ -1,8 +1,9 @@
 # Espressif's ESP-IDF image (Ubuntu 24.04, ESP-IDF in /opt/esp), pinned by
 # digest: Espressif rebuilds tags (v5.5.2 was re-pushed on 2025-12-25), a
 # digest never changes. To update ESP-IDF, change both the tag and the
-# digest (`docker buildx imagetools inspect espressif/idf:<tag>`), then
-# "Dev Containers: Rebuild Container" and `idf.py fullclean`.
+# digest (`docker buildx imagetools inspect espressif/idf:<tag>`), and the
+# ESP_ROM_ELF_DIR folder in .vscode/settings.json (`ls /opt/esp/tools/esp-rom-elfs`),
+# then "Dev Containers: Rebuild Container" and `idf.py fullclean`.
 FROM espressif/idf:v5.5.2@sha256:05cbfc42ed2e987b8026722c15bf1d8523d3e4fd1b4ac04d2e4056f5e0918b99
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -23,17 +24,23 @@ RUN userdel --remove ubuntu 2>/dev/null || true \
  && echo 'dev ALL=(ALL) NOPASSWD:ALL' > /etc/sudoers.d/dev \
  && chmod 0440 /etc/sudoers.d/dev
 
-# Processes started with `docker exec` (VS Code's server, its terminals and
-# tasks) get umask 0000, so files in the project would be created
-# world-writable. Restore 022 in interactive shells (.bashrc) and in
-# `bash -c` ones such as VS Code tasks (BASH_ENV).
+# Docker starts every `docker exec` process (VS Code's server, its
+# extensions, git, terminals, tasks) with umask 0000, so files they create
+# are world-writable. Shells at least get 022 back: interactive ones through
+# .bashrc, `bash -c` ones such as VS Code tasks through BASH_ENV. Files
+# written by VS Code itself stay 666; harmless when the project is under a
+# private home folder (700), and git doesn't record it.
 RUN echo 'umask 022' > /etc/dih-shell.sh
 ENV BASH_ENV=/etc/dih-shell.sh
 
-# ESP-IDF in every shell, and in the environment VS Code reads from the
-# login shell: that is how the ESP-IDF extension finds IDF_PATH, the
-# toolchains and the Python environment.
-RUN printf '%s\n' 'umask 022' '. "$IDF_PATH/export.sh" > /dev/null 2>&1' >> /home/dev/.bashrc \
+# ESP-IDF in login shells, interactive or not: VS Code reads its
+# environment from one (that is how the ESP-IDF extension finds IDF_PATH,
+# the toolchains and the Python environment), and so do `bash -l` scripts.
+# Put at the *top* of .bashrc, before Ubuntu's "not interactive: stop here".
+RUN printf '%s\n' 'umask 022' '. "$IDF_PATH/export.sh" > /dev/null 2>&1' \
+      | cat - /home/dev/.bashrc > /tmp/bashrc \
+ && mv /tmp/bashrc /home/dev/.bashrc \
+ && chown dev:dev /home/dev/.bashrc \
  && touch /home/dev/.sudo_as_admin_successful \
  && chown dev:dev /home/dev/.sudo_as_admin_successful
 
