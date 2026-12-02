@@ -5,7 +5,7 @@
 #include "nvs_flash.h"
 
 static const char *TAG = "settings";
-static const char *NAMESPACE = "whw";
+static const char *NAMESPACE = "dih";
 static const char *KEY_ROOM = "room_id";
 
 esp_err_t settings_init(void)

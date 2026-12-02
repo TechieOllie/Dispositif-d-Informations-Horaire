@@ -43,7 +43,7 @@ static esp_err_t on_http_event(esp_http_client_event_t *evt)
 bool planning_fetch(int room_id, planning_t *out)
 {
     char url[160];
-    snprintf(url, sizeof url, CONFIG_WHW_API_URL, room_id);
+    snprintf(url, sizeof url, CONFIG_DIH_API_URL, room_id);
 
     body_t body = {0};
     const esp_http_client_config_t config = {

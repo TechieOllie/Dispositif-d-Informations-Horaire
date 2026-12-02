@@ -1,7 +1,8 @@
-# WhatHereWhen
+# DIH — Dispositif d’Informations Horaire
 
-Le projet WhatHereWhen vise à développer un dispositif destiné à afficher
-l’emploi du temps de la salle de l’ESEO devant laquelle il est placé.
+**DIH** (*Dispositif d’Informations Horaire*) est un module destiné à
+afficher l’emploi du temps de la salle de l’ESEO devant laquelle il est
+placé. Le projet s’appelait auparavant *WhatHereWhen*.
 
 Firmware en C pour un ESP32-WROOM-32D avec un écran e-paper 4,2", un lecteur
 RFID RC522 et quatre boutons. Il reprend le projet
@@ -129,8 +130,8 @@ eval "$(direnv hook bash)"   # ou : eval "$(direnv hook zsh)"
 ### 4. Cloner le projet et entrer dans l’environnement
 
 ```bash
-git clone https://github.com/TechieOllie/WhatHereWhen.git
-cd WhatHereWhen
+git clone https://github.com/TechieOllie/DIH.git
+cd DIH
 direnv allow
 ```
 
@@ -162,7 +163,7 @@ idf.py build flash monitor
 
 On quitte le moniteur avec `Ctrl+]`. Pour les badges : passer un badge, le
 journal affiche `rfid: card 06 35 23 D4 ...` ; ajouter cet UID à
-`CONFIG_WHW_ADMIN_UIDS`. Tant que la liste est vide, **n’importe quel**
+`CONFIG_DIH_ADMIN_UIDS`. Tant que la liste est vide, **n’importe quel**
 badge ouvre le menu (un avertissement s’affiche au démarrage).
 
 ## VS Code
@@ -345,7 +346,7 @@ autre.
 | --- | --- |
 | Compiler | `idf.py build` |
 | Flasher et suivre le journal | `idf.py flash monitor` |
-| Réglages | `idf.py menuconfig` → *WhatHereWhen*, *E-paper display* |
+| Réglages | `idf.py menuconfig` → *DIH (Dispositif d’Informations Horaire)*, *E-paper display* |
 | Plusieurs cartes branchées | ajouter `-p /dev/ttyUSB0` |
 | Lire le dernier plantage | `idf.py coredump-info` |
 | Mettre à jour ESP-IDF | `nix flake update`, puis `idf.py fullclean build`, tester sur la carte et committer `flake.lock` |

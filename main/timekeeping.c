@@ -13,7 +13,7 @@ static const char *TAG = "time";
 
 void timekeeping_init(void)
 {
-    setenv("TZ", CONFIG_WHW_TIMEZONE, 1);
+    setenv("TZ", CONFIG_DIH_TIMEZONE, 1);
     tzset();
 }
 

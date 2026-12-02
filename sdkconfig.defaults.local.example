@@ -1,10 +1,10 @@
 # Copy to sdkconfig.defaults.local (git-ignored) and fill in.
 # Then `idf.py fullclean build` (defaults are only read when sdkconfig is created).
 
-CONFIG_WHW_WIFI_SSID="my-network"
-CONFIG_WHW_WIFI_PASSWORD="my-password"
+CONFIG_DIH_WIFI_SSID="my-network"
+CONFIG_DIH_WIFI_PASSWORD="my-password"
 
 # Cards allowed to open the maintenance menu, as printed in the log when a
 # card is scanned ("RFID: card 06 35 23 D4 ..."). Separate cards with commas.
 # Leave empty to accept any card while setting up.
-CONFIG_WHW_ADMIN_UIDS="06 35 23 D4"
+CONFIG_DIH_ADMIN_UIDS="06 35 23 D4"

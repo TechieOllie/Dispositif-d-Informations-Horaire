@@ -20,10 +20,10 @@
 static const char *TAG = "app";
 
 #define SECONDS(s) ((int64_t)(s) * 1000000)
-#define REFRESH_US        SECONDS(CONFIG_WHW_REFRESH_MINUTES * 60)
+#define REFRESH_US        SECONDS(CONFIG_DIH_REFRESH_MINUTES * 60)
 #define RETRY_US          SECONDS(30)  // while there is nothing to show yet
 #define REDRAW_US         SECONDS(30)  // re-check which course is current
-#define MENU_TIMEOUT_US   SECONDS(CONFIG_WHW_MENU_TIMEOUT_S)
+#define MENU_TIMEOUT_US   SECONDS(CONFIG_DIH_MENU_TIMEOUT_S)
 #define BOOT_WIFI_WAIT_MS 20000
 
 #define MAX_BUILDINGS 8
