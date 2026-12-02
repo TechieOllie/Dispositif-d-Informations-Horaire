@@ -1,6 +1,6 @@
-# DIH — Dispositif d’Informations Horaire
+# Dispositif d’Informations Horaire
 
-**DIH** (*Dispositif d’Informations Horaire*) est un module destiné à
+Le **Dispositif d’Informations Horaire** (DIH) est un module destiné à
 afficher l’emploi du temps de la salle de l’ESEO devant laquelle il est
 placé. Le projet s’appelait auparavant *WhatHereWhen*.
 
@@ -132,8 +132,8 @@ eval "$(direnv hook bash)"   # ou : eval "$(direnv hook zsh)"
 ### 4. Cloner le projet et entrer dans l’environnement
 
 ```bash
-git clone https://github.com/TechieOllie/DIH.git
-cd DIH
+git clone https://github.com/TechieOllie/Dispositif-d-Informations-Horaire.git
+cd Dispositif-d-Informations-Horaire
 direnv allow
 ```
 
@@ -348,7 +348,7 @@ autre.
 | --- | --- |
 | Compiler | `idf.py build` |
 | Flasher et suivre le journal | `idf.py flash monitor` |
-| Réglages | `idf.py menuconfig` → *DIH (Dispositif d’Informations Horaire)*, *E-paper display* |
+| Réglages | `idf.py menuconfig` → *Dispositif d’Informations Horaire*, *E-paper display* |
 | Plusieurs cartes branchées | ajouter `-p /dev/ttyUSB0` |
 | Lire le dernier plantage | `idf.py coredump-info` |
 | Mettre à jour ESP-IDF | `nix flake update`, puis `idf.py fullclean build`, tester sur la carte et committer `flake.lock` |
@@ -512,7 +512,7 @@ Le module règle son horloge sur `UnixTimeStamp` : pas besoin de NTP.
 
 ## Projet d’origine : AgenDynamics
 
-DIH reprend le travail de l’équipe précédente, dont le dépôt est
+Le dispositif reprend le travail de l’équipe précédente, dont le dépôt est
 **[Ben11rabe/AgenDynamics](https://github.com/Ben11rabe/AgenDynamics)**. On
 y trouve :
 
@@ -525,7 +525,7 @@ y trouve :
 - leur README, qui décrit les objectifs : lisibilité, coût inférieur à 30 €
   par module, accès maintenance par badge NFC.
 
-Ce que DIH en a gardé : le **matériel et le câblage** (mêmes broches), l’**API
+Ce qui en a été gardé : le **matériel et le câblage** (mêmes broches), l’**API
 de planning**, la **liste des salles** avec leurs identifiants, et le
 **parcours du menu** (badge → bâtiment → étage → salle). Le firmware, lui, a
 été réécrit (voir la section suivante).
@@ -538,7 +538,9 @@ partir d’un dump de la flash avant d’avoir accès au dépôt. Les dumps
 Wi-Fi.
 
 Ce dépôt-ci s’appelait `TechieOllie/WhatHereWhen` : les anciennes URL
-redirigent vers `TechieOllie/DIH`.
+redirigent vers `TechieOllie/Dispositif-d-Informations-Horaire`. Le sigle
+DIH ne sert plus que de préfixe court dans le code (réglages
+`CONFIG_DIH_*`, firmware `build/dih.bin`).
 
 ## Différences avec l’ancien firmware
 

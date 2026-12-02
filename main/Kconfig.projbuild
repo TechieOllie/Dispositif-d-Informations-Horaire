@@ -1,4 +1,4 @@
-menu "DIH (Dispositif d'Informations Horaire)"
+menu "Dispositif d'Informations Horaire"
 
     menu "Network"
         config DIH_WIFI_SSID
