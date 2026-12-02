@@ -38,7 +38,7 @@ static void normalize_uid(const char *in, size_t in_len, char out[UID_HEX_MAX])
 
 static void load_admin_cards(void)
 {
-    const char *p = CONFIG_WHW_ADMIN_UIDS;
+    const char *p = CONFIG_DIH_ADMIN_UIDS;
     while (*p && s_admin_count < MAX_ADMIN_CARDS) {
         const char *end = strchr(p, ',');
         size_t len = end ? (size_t)(end - p) : strlen(p);
@@ -47,7 +47,7 @@ static void load_admin_cards(void)
         p += len + (end ? 1 : 0);
     }
     if (s_admin_count == 0) {
-        ESP_LOGW(TAG, "CONFIG_WHW_ADMIN_UIDS is empty: ANY card opens the maintenance menu");
+        ESP_LOGW(TAG, "CONFIG_DIH_ADMIN_UIDS is empty: ANY card opens the maintenance menu");
     } else {
         ESP_LOGI(TAG, "%u admin card(s) configured", (unsigned)s_admin_count);
     }
@@ -85,18 +85,18 @@ esp_err_t rfid_start(void)
     load_admin_cards();
 
     s_bus = (spi_bus_config_t){
-        .mosi_io_num = CONFIG_WHW_RC522_MOSI,
-        .miso_io_num = CONFIG_WHW_RC522_MISO,
-        .sclk_io_num = CONFIG_WHW_RC522_SCK,
+        .mosi_io_num = CONFIG_DIH_RC522_MOSI,
+        .miso_io_num = CONFIG_DIH_RC522_MISO,
+        .sclk_io_num = CONFIG_DIH_RC522_SCK,
         .quadwp_io_num = -1,
         .quadhd_io_num = -1,
     };
     s_driver_config = (rc522_spi_config_t){
         .host_id = SPI3_HOST,
         .bus_config = &s_bus,
-        .dev_config = {.spics_io_num = CONFIG_WHW_RC522_SDA},
+        .dev_config = {.spics_io_num = CONFIG_DIH_RC522_SDA},
         .dma_chan = SPI_DMA_CH_AUTO,
-        .rst_io_num = CONFIG_WHW_RC522_RST,
+        .rst_io_num = CONFIG_DIH_RC522_RST,
     };
     ESP_RETURN_ON_ERROR(rc522_spi_create(&s_driver_config, &s_driver), TAG, "spi driver");
     ESP_RETURN_ON_ERROR(rc522_driver_install(s_driver), TAG, "driver install");

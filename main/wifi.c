@@ -28,7 +28,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        ESP_LOGI(TAG, "connecting to \"%s\"", CONFIG_WHW_WIFI_SSID);
+        ESP_LOGI(TAG, "connecting to \"%s\"", CONFIG_DIH_WIFI_SSID);
         esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *event = data;
@@ -47,7 +47,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 void wifi_start(void)
 {
     s_events = xEventGroupCreate();
-    if (strlen(CONFIG_WHW_WIFI_SSID) == 0) {
+    if (strlen(CONFIG_DIH_WIFI_SSID) == 0) {
         ESP_LOGE(TAG, "no SSID configured: see sdkconfig.defaults.local.example");
         return;
     }
@@ -62,8 +62,8 @@ void wifi_start(void)
     ESP_ERROR_CHECK(esp_timer_create(&timer, &s_retry_timer));
 
     wifi_config_t config = {0};
-    strlcpy((char *)config.sta.ssid, CONFIG_WHW_WIFI_SSID, sizeof config.sta.ssid);
-    strlcpy((char *)config.sta.password, CONFIG_WHW_WIFI_PASSWORD, sizeof config.sta.password);
+    strlcpy((char *)config.sta.ssid, CONFIG_DIH_WIFI_SSID, sizeof config.sta.ssid);
+    strlcpy((char *)config.sta.password, CONFIG_DIH_WIFI_PASSWORD, sizeof config.sta.password);
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));  // menuconfig is the source of truth
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
