@@ -158,8 +158,10 @@ installées automatiquement (`.devcontainer/devcontainer.json`) :
   **Ne jamais lancer son installateur** (*Open ESP-IDF Installation
   Manager*, EIM) : il installerait un deuxième ESP-IDF.
 - **clangd** (`llvm-vs-code-extensions.vscode-clangd`) : autocomplétion,
-  navigation et erreurs en direct. clangd est dans l’image : refuser si
-  l’extension propose de le télécharger.
+  navigation et erreurs en direct. clangd est dans l’image : c’est celui
+  d’Espressif (`esp-clang`), le seul qui connaît l’architecture Xtensa de
+  l’ESP32 ; un clangd standard échoue sur chaque fichier. Refuser si
+  l’extension propose d’en télécharger un.
 
 **Compiler une fois** (`Ctrl+E` `B` ou `Ctrl+Shift+B`) : clangd lit
 `build/compile_commands.json`, qui n’existe qu’après une compilation. Si
