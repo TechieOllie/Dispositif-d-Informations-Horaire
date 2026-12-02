@@ -1,0 +1,33 @@
+{
+  // Dev environment: Espressif's ESP-IDF image (see Dockerfile), with the
+  // ESP-IDF and clangd VS Code extensions running inside the container.
+  // VS Code: "Dev Containers: Reopen in Container".
+  "name": "Dispositif d'Informations Horaire (ESP-IDF 5.5.2)",
+  "build": { "dockerfile": "Dockerfile" },
+
+  // Non-root, with the same UID/GID as you on the host (Dev Containers
+  // updates it at start), so build/, sdkconfig... stay yours.
+  "remoteUser": "dev",
+  "updateRemoteUserUID": true,
+
+  // USB serial ports and JTAG probes: the container sees the host's /dev,
+  // including boards plugged in after it started. Linux and WSL2 only;
+  // on macOS see "Port série" in the README (RFC2217).
+  "runArgs": [
+    "--privileged",
+    // Host group that owns serial ports: 27 on NixOS, 20 on Debian/Ubuntu
+    // (already granted in the image), 18 on Fedora... `getent group dialout`
+    // on the host; set DIALOUT_GID before starting VS Code if it differs.
+    "--group-add=${localEnv:DIALOUT_GID:27}"
+  ],
+  "mounts": ["source=/dev,target=/dev,type=bind"],
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "espressif.esp-idf-extension",
+        "llvm-vs-code-extensions.vscode-clangd"
+      ]
+    }
+  }
+}

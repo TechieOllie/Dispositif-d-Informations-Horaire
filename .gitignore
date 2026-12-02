@@ -1,5 +1,4 @@
 /build/
-/.direnv/
 /.cache/
 /managed_components/
 /sdkconfig

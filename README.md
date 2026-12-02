@@ -52,99 +52,75 @@ Toutes les broches se changent dans `idf.py menuconfig`.
 
 ## Installer l’environnement
 
-Tous les outils (ESP-IDF, compilateurs, `idf.py`, esptool, GDB, OpenOCD,
-clangd, `gh`…)
-viennent du *dev shell* défini dans `flake.nix`. Leurs versions sont figées
-par `flake.lock` : tout le monde compile avec exactement les mêmes outils, et
-rien n’est installé dans le système ni dans `~/.espressif`. Il suffit
-d’installer Nix et direnv une fois.
+Tout l’environnement de développement (ESP-IDF 5.5.2, compilateurs,
+`idf.py`, esptool, GDB, OpenOCD, clangd) est dans un
+**conteneur de développement** : l’image officielle d’Espressif
+`espressif/idf:v5.5.2`, complétée par `.devcontainer/Dockerfile`. VS Code
+ouvre le projet *dans* ce conteneur, avec l’extension ESP-IDF installée
+dedans. Sur sa machine, il ne faut que **Docker**, **VS Code** et
+l’extension **Dev Containers** : tout le monde compile avec exactement les
+mêmes outils, et rien d’autre n’est installé.
 
-Systèmes pris en charge : Linux (x86_64 et ARM), macOS sur Apple Silicon,
-et Windows via WSL2. Les Mac Intel ne sont plus pris en charge par nixpkgs.
+L’image est figée par son empreinte (`sha256`) dans le `Dockerfile` : le
+tag `v5.5.2` peut être reconstruit par Espressif, l’empreinte non.
 
-### 1. Installer Nix et activer les flakes
+### 1. Installer Docker
 
-**Linux, macOS, WSL2** : installeur officiel, en mode multi-utilisateur.
+- **NixOS** : dans `configuration.nix`, puis `sudo nixos-rebuild switch` et
+  se reconnecter :
 
-```bash
-sh <(curl --proto '=https' --tlsv1.2 -L https://nixos.org/nix/install) --daemon
-```
+  ```nix
+  virtualisation.docker.enable = true;
+  users.users.<votre-nom>.extraGroups = [ "docker" "dialout" ];
+  ```
 
-Ouvrir un nouveau terminal, puis activer les flakes (encore marqués
-« expérimentaux », mais utilisés partout) :
+- **Autres Linux** : Docker Engine depuis les paquets de la distribution
+  (ou [docs.docker.com/engine/install](https://docs.docker.com/engine/install/)),
+  puis `sudo usermod -aG docker,dialout $USER` et se reconnecter.
+- **Windows** : [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+  avec le moteur WSL2. Cloner le dépôt **dans WSL** (pas sur `C:`), sinon la
+  compilation est très lente. Pour la carte en USB, voir
+  [Port série](#port-série-uart).
+- **macOS** : [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+  Docker sur Mac ne voit pas les ports USB : voir
+  [Port série](#port-série-uart).
 
-```bash
-mkdir -p ~/.config/nix
-echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
-```
+Vérifier : `docker run --rm hello-world` affiche *Hello from Docker!*.
 
-**NixOS** : dans `configuration.nix`, puis `sudo nixos-rebuild switch` :
+### 2. Installer VS Code et Dev Containers
 
-```nix
-nix.settings.experimental-features = [ "nix-command" "flakes" ];
-```
+Installer [VS Code](https://code.visualstudio.com) (sur NixOS :
+`pkgs.vscode`) et l’extension **Dev Containers**
+(`ms-vscode-remote.remote-containers`), que le dépôt recommande à
+l’ouverture.
 
-**Windows** : installer WSL2 (`wsl --install` dans PowerShell en
-administrateur, Ubuntu par défaut), puis suivre les étapes Linux *dans* WSL.
-Pour que WSL voie la carte en USB, installer
-[usbipd-win](https://github.com/dorssel/usbipd-win), puis à chaque
-branchement, dans PowerShell en administrateur :
+**Windows** : ajouter aussi l’extension **WSL** (`ms-vscode-remote.remote-wsl`)
+et ouvrir le projet depuis WSL : `code .` dans le terminal WSL, dans le
+dossier cloné, puis *Reopen in Container* comme ci-dessous.
 
-```powershell
-usbipd list                    # repérer le BUSID du CP210x / CH340
-usbipd bind --busid 1-4        # une seule fois par périphérique
-usbipd attach --wsl --busid 1-4
-```
-
-Vérifier : `nix flake --help` doit afficher l’aide sans erreur.
-
-### 2. Installer direnv
-
-direnv charge automatiquement le dev shell quand on entre dans le dossier
-(dans le terminal et dans VS Code). nix-direnv le garde en cache, donc
-l’entrée dans le dossier est instantanée après la première fois.
-
-**Linux, macOS, WSL2** :
-
-```bash
-nix profile install nixpkgs#direnv nixpkgs#nix-direnv
-mkdir -p ~/.config/direnv
-echo 'source $HOME/.nix-profile/share/nix-direnv/direnvrc' >> ~/.config/direnv/direnvrc
-```
-
-puis ajouter le hook à la fin de `~/.bashrc` ou `~/.zshrc` (selon le shell),
-et ouvrir un nouveau terminal :
-
-```bash
-eval "$(direnv hook bash)"   # ou : eval "$(direnv hook zsh)"
-```
-
-**NixOS** : `programs.direnv.enable = true;` dans `configuration.nix`
-(nix-direnv est inclus).
-
-### 3. Accès au port série
-
-- **Linux / WSL2** : être dans le groupe `dialout`, puis se déconnecter et se
-  reconnecter : `sudo usermod -aG dialout $USER`.
-- **NixOS** : `users.users.<votre-nom>.extraGroups = [ "dialout" ];`.
-- **macOS** : rien à faire ; le port s’appelle `/dev/cu.usbserial-…`.
-
-### 4. Cloner le projet et entrer dans l’environnement
+### 3. Cloner et ouvrir dans le conteneur
 
 ```bash
 git clone https://github.com/TechieOllie/Dispositif-d-Informations-Horaire.git
-cd Dispositif-d-Informations-Horaire
-direnv allow
+code Dispositif-d-Informations-Horaire
 ```
 
-La première fois, Nix télécharge ESP-IDF et les chaînes de compilation
-(environ 2 Go) : quelques minutes, avec le message *direnv is taking a while*.
-C’est normal. Ensuite, entrer dans le dossier charge l’environnement
-instantanément. Sans direnv, `nix develop` ouvre le même environnement.
+VS Code propose **Reopen in Container** (sinon `Ctrl+Shift+P` → *Dev
+Containers: Reopen in Container*). La première fois, il télécharge l’image
+(environ 4,3 Go) et la complète : quelques minutes. Ensuite, la fenêtre
+s’ouvre en quelques secondes. Le coin en bas à gauche affiche *Dev
+Container: Dispositif d’Informations Horaire*, et le terminal de VS Code est
+dans le conteneur.
 
-Vérifier : `idf.py --version` affiche `ESP-IDF v5.5.2`.
+Vérifier, dans ce terminal : `idf.py --version` affiche `ESP-IDF v5.5.2`.
 
-### 5. Configurer le module
+Linux hors NixOS et Debian/Ubuntu : si le port série est refusé
+(*Permission denied*), le groupe qui possède les ports sur la machine n’a
+pas le numéro attendu. Le lire avec `getent group dialout` (le 3ᵉ champ),
+lancer VS Code avec `DIALOUT_GID=<ce numéro> code .`, puis *Dev Containers:
+Rebuild Container*.
+
+### 4. Configurer le module
 
 ```bash
 cp sdkconfig.defaults.local.example sdkconfig.defaults.local
@@ -157,7 +133,10 @@ Les fichiers `sdkconfig.defaults*` ne sont lus qu’à la création de
 `sdkconfig` : après les avoir modifiés, lancer `idf.py fullclean` (ou
 supprimer `sdkconfig`).
 
-### 6. Compiler et flasher
+### 5. Compiler et flasher
+
+`Ctrl+E` puis `D` (*ESP-IDF: Build, Flash and Start a Monitor on Your
+Device*), ou dans le terminal du conteneur :
 
 ```bash
 idf.py build flash monitor
@@ -170,47 +149,33 @@ badge ouvre le menu (un avertissement s’affiche au démarrage).
 
 ## VS Code
 
-1. **Installer VS Code** : sur NixOS, `pkgs.vscode` ; ailleurs, depuis
-   [code.visualstudio.com](https://code.visualstudio.com). Sous Windows,
-   installer l’extension *WSL* et ouvrir le dossier depuis WSL (`code .` dans
-   le terminal WSL).
-2. **Ouvrir le dossier** (`code .`) et accepter les **extensions
-   recommandées** (`.vscode/extensions.json`) :
-   - **direnv** (`mkhl.direnv`) : charge `.envrc` dans VS Code. Accepter quand
-     il demande d’autoriser `.envrc`. Il redémarre ensuite les autres
-     extensions (`direnv.restart.automatic`), pour qu’elles voient ESP-IDF,
-     les compilateurs, GDB et OpenOCD du flake.
-   - **ESP-IDF** (`espressif.esp-idf-extension`) : compiler, flasher, moniteur
-     série, menuconfig, débogage JTAG et core dumps, depuis la barre d’état en
-     bas ou `Ctrl+Shift+P` → *ESP-IDF: …*. Elle utilise l’ESP-IDF du dev
-     shell, trouvé grâce à direnv. **Ne jamais lancer son installateur** (*Open ESP-IDF Installation Manager*, EIM) : il
-     installerait un deuxième ESP-IDF dans `~/.espressif`.
-   - **clangd** (`llvm-vs-code-extensions.vscode-clangd`) : autocomplétion,
-     navigation et erreurs en direct. Si l’extension propose de
-     **télécharger clangd, refuser** : celui du dev shell est utilisé (le
-     binaire téléchargé ne fonctionne pas sous NixOS).
-3. **Compiler une fois** (*ESP-IDF: Build Your Project* ou `Ctrl+Shift+B`) : clangd lit
-   `build/compile_commands.json`, qui n’existe qu’après une compilation. Si
-   des erreurs `unknown target` ou d’en-têtes introuvables restent affichées,
-   `Ctrl+Shift+P` → *clangd: Restart language server*.
+Une fois le projet ouvert dans le conteneur, ces extensions y sont
+installées automatiquement (`.devcontainer/devcontainer.json`) :
 
-À **ne pas** installer :
+- **ESP-IDF** (`espressif.esp-idf-extension`) : compiler, flasher, moniteur
+  série, menuconfig, débogage JTAG et core dumps, depuis la barre d’état en
+  bas ou `Ctrl+Shift+P` → *ESP-IDF: …*. Elle utilise l’ESP-IDF de l’image.
+  **Ne jamais lancer son installateur** (*Open ESP-IDF Installation
+  Manager*, EIM) : il installerait un deuxième ESP-IDF.
+- **clangd** (`llvm-vs-code-extensions.vscode-clangd`) : autocomplétion,
+  navigation et erreurs en direct. clangd est dans l’image : refuser si
+  l’extension propose de le télécharger.
 
-- **C/C++ de Microsoft** (`ms-vscode.cpptools`) : son IntelliSense entre en
-  conflit avec clangd (il est désactivé dans `.vscode/settings.json` si
-  l’extension est déjà là). Le débogueur de l’extension ESP-IDF n’en a pas
-  besoin.
-- **Serial Monitor** : ses modules natifs ne se chargent pas avec le VS Code
-  de nixpkgs. Le moniteur de l’extension ESP-IDF le remplace.
+**Compiler une fois** (`Ctrl+E` `B` ou `Ctrl+Shift+B`) : clangd lit
+`build/compile_commands.json`, qui n’existe qu’après une compilation. Si
+des erreurs d’en-têtes introuvables restent affichées, `Ctrl+Shift+P` →
+*clangd: Restart language server*.
 
-Si l’extension ESP-IDF affiche *No ESP-IDF Setups found* : vérifier que la
-barre d’état de direnv indique l’environnement chargé, puis `Ctrl+Shift+P` →
-*Developer: Restart Extension Host*. L’extension enregistre elle-même le
-chemin d’ESP-IDF dans `idf.currentSetup` (`.vscode/settings.json`) ; ce
-chemin change quand on met le flake à jour, ce n’est pas un problème.
+À **ne pas** installer : **C/C++ de Microsoft** (`ms-vscode.cpptools`), dont
+l’IntelliSense entre en conflit avec clangd (il est désactivé dans
+`.vscode/settings.json` si l’extension est déjà là). Le débogueur de
+l’extension ESP-IDF n’en a pas besoin.
 
-Les mêmes actions existent aussi en tâches (*Terminal → Run Task*), utiles
-sans l’extension ESP-IDF :
+Si l’extension ESP-IDF affiche *No ESP-IDF Setups found* : `Ctrl+Shift+P` →
+*Dev Containers: Rebuild Container*. L’extension enregistre elle-même le
+chemin d’ESP-IDF dans `idf.currentSetup` (`.vscode/settings.json`).
+
+Les mêmes actions existent aussi en tâches (*Terminal → Run Task*) :
 
 | Tâche | Commande |
 | --- | --- |
@@ -270,24 +235,52 @@ La carte est reliée au PC par son USB, qui est aussi le port série (UART0 à
 115200 bauds) : c’est par là qu’on flashe et qu’on lit le journal
 (`ESP_LOGI`…).
 
-- **Dans VS Code** : `Ctrl+Shift+P` → *ESP-IDF: Select Port to Use*, puis
-  *ESP-IDF: Monitor Device* (les deux ont aussi un bouton dans la barre
-  d’état). Le moniteur s’ouvre dans un terminal ; `Ctrl+]` pour quitter.
-- **En ligne de commande** : `idf.py monitor`, ou `idf.py flash monitor`
-  pour flasher puis suivre.
+- **Dans VS Code** : `Ctrl+E` `P` (*ESP-IDF: Select Port to Use*), puis
+  `Ctrl+E` `M` (*ESP-IDF: Monitor Device*). Le moniteur s’ouvre dans un
+  terminal ; `Ctrl+]` pour quitter.
+- **Dans le terminal du conteneur** : `idf.py monitor`, ou
+  `idf.py flash monitor` pour flasher puis suivre.
 - **Le moniteur d’ESP-IDF** colore le journal et, après un plantage,
   traduit les adresses du *backtrace* en fichier:ligne. `Ctrl+T` puis `Ctrl+H`
   affiche ses raccourcis (redémarrer la carte, mettre en pause…).
-- **`tio`** (aussi dans le dev shell) est un terminal série brut, pratique
-  pour une autre carte ou un adaptateur USB-série :
-  `tio -b 115200 /dev/ttyUSB0` (`Ctrl+T` puis `Q` pour quitter).
+- **Pour un autre appareil série** (adaptateur USB-série…), un terminal
+  brut : `python -m serial.tools.miniterm /dev/ttyUSB0 115200` (`Ctrl+]`
+  pour quitter).
 
-Noms des ports : `/dev/ttyUSB0` (puce CP210x ou CH340) ou `/dev/ttyACM0` sous
-Linux, `/dev/cu.usbserial-…` sous macOS. Si la liste de ports de l’extension
-reste vide (son module natif `serialport` peut ne pas se charger avec le
-VS Code de nixpkgs), indiquer le port dans ses **paramètres utilisateur** :
-`"idf.port": "/dev/ttyUSB0"`. Les commandes `idf.py`, elles, trouvent le port
-toutes seules.
+Le port s’appelle `/dev/ttyUSB0` (puce CP210x ou CH340) ou `/dev/ttyACM0`.
+
+**Linux** : rien à faire. Le conteneur voit le `/dev` de la machine, même
+pour une carte branchée après son démarrage.
+
+**Windows** : la carte doit d’abord être confiée à WSL avec
+[usbipd-win](https://github.com/dorssel/usbipd-win). Dans PowerShell en
+administrateur, à chaque branchement :
+
+```powershell
+usbipd list                    # repérer le BUSID du CP210x / CH340
+usbipd bind --busid 1-4        # une seule fois par périphérique
+usbipd attach --wsl --busid 1-4
+```
+
+**macOS** : Docker ne peut pas passer l’USB au conteneur. On fait suivre le
+port par le réseau avec le serveur RFC2217 d’esptool, lancé **sur le Mac**
+(en dehors de VS Code) :
+
+```bash
+pipx install esptool            # une seule fois (ou : brew install esptool)
+ls /dev/cu.usbserial-*          # repérer le port de la carte
+esp_rfc2217_server -v -p 4000 /dev/cu.usbserial-0001
+```
+
+Laisser tourner, puis dans le conteneur utiliser ce port :
+
+```bash
+idf.py -p 'rfc2217://host.docker.internal:4000?ign_set_control' flash monitor
+```
+
+Pour l’extension, mettre la même adresse dans ses paramètres
+**utilisateur** (`Ctrl+,`, onglet *User*) :
+`"idf.port": "rfc2217://host.docker.internal:4000?ign_set_control"`.
 
 ## Débogage
 
@@ -302,8 +295,9 @@ idf.py coredump-info    # tâche fautive, backtrace en fichier:ligne, registres
 idf.py coredump-debug   # le même plantage ouvert dans GDB : bt, info locals, print…
 ```
 
-(tâches *Core dump: …* dans VS Code). Pratique pour un module qui a planté
-dans le couloir : on le rebranche sur un PC et on lit ce qui s’est passé.
+(`Ctrl+E` `C` et `Ctrl+E` `Shift+C`, ou tâches *Core dump: …*). Pratique pour
+un module qui a planté dans le couloir : on le rebranche sur un PC et on lit
+ce qui s’est passé.
 
 **Sur l’établi**, on peut préférer que la carte s’arrête au plantage et
 attende GDB : `idf.py menuconfig` → *Component config → ESP System Settings →
@@ -317,7 +311,8 @@ réglage sur un module installé : il resterait bloqué au lieu de redémarrer.
 Pour poser des points d’arrêt, avancer pas à pas et lire les variables
 pendant que le programme tourne, il faut une sonde JTAG externe :
 l’ESP32 classique n’en a pas d’intégrée. La plus simple est l’**ESP-Prog**
-d’Espressif.
+d’Espressif. Sous Linux et Windows uniquement : le conteneur ne voit pas
+l’USB sur Mac.
 
 > ⚠️ **Conflit de broches** : le JTAG de l’ESP32 utilise toujours les
 > **GPIO 12, 13, 14 et 15**, et l’écran e-paper utilise déjà les **GPIO 13,
@@ -328,35 +323,35 @@ d’Espressif.
 Câblage (connecteur JTAG de l’ESP-Prog → ESP32) : TMS → GPIO14, TCK → GPIO13,
 TDO → GPIO15, TDI → GPIO12, GND → GND.
 
-1. **Linux** : autoriser l’accès à la sonde (règles udev d’OpenOCD).
+1. **Sur la machine** (pas dans le conteneur), autoriser l’accès à la sonde
+   avec les règles udev d’OpenOCD :
    - NixOS : `services.udev.packages = [ pkgs.openocd ];`
-   - autres distributions, depuis le dev shell :
-     `sudo cp "$OPENOCD_SCRIPTS/../contrib/60-openocd.rules" /etc/udev/rules.d/`
-     puis `sudo udevadm control --reload` et rebrancher la sonde.
-2. **Flasher** le programme (*ESP-IDF: Flash Your Project* ou `idf.py flash`).
+   - autres Linux : le fichier est fourni dans le projet,
+     `sudo cp .devcontainer/60-openocd.rules /etc/udev/rules.d/`, puis
+     `sudo udevadm control --reload` et rebrancher la sonde.
+2. **Flasher** le programme (`Ctrl+E` `F`).
 3. **Lancer le débogage** : `F5`, configuration *Debug (JTAG, ESP-Prog)*
    (`.vscode/launch.json`). L’extension démarre OpenOCD avec
    `board/esp32-wrover-kit-3.3v.cfg` (interface FT2232 de l’ESP-Prog + cible
    ESP32) et y attache GDB.
 
-Sans VS Code : `idf.py openocd` dans un terminal, puis `idf.py gdb` dans un
-autre.
+Sans l’extension : `idf.py openocd` dans un terminal du conteneur, puis
+`idf.py gdb` dans un autre.
 
 ## Au quotidien
 
 | | |
 | --- | --- |
-| Compiler | `idf.py build` |
-| Flasher et suivre le journal | `idf.py flash monitor` |
-| Réglages | `idf.py menuconfig` → *Dispositif d’Informations Horaire*, *E-paper display* |
-| Plusieurs cartes branchées | ajouter `-p /dev/ttyUSB0` |
-| Lire le dernier plantage | `idf.py coredump-info` |
-| Mettre à jour ESP-IDF | `nix flake update`, puis `idf.py fullclean build`, tester sur la carte et committer `flake.lock` |
+| Compiler, flasher, suivre le journal | `Ctrl+E` `D`, ou `idf.py build flash monitor` |
+| Réglages | `Ctrl+E` `G`, ou `idf.py menuconfig` → *Dispositif d’Informations Horaire*, *E-paper display* |
+| Plusieurs cartes branchées | `Ctrl+E` `P`, ou ajouter `-p /dev/ttyUSB0` |
+| Lire le dernier plantage | `Ctrl+E` `C`, ou `idf.py coredump-info` |
+| Après une modification de `.devcontainer/` | `Ctrl+Shift+P` → *Dev Containers: Rebuild Container* |
+| Mettre à jour ESP-IDF | changer l’image dans `.devcontainer/Dockerfile` (tag et empreinte), *Rebuild Container*, puis `idf.py fullclean build`, tester sur la carte et committer |
 
-Après chaque changement de version d’ESP-IDF (mise à jour du flake), lancer
-`idf.py fullclean` : sinon CMake garde l’ancien chemin d’ESP-IDF en cache et
-la compilation échoue (*does not match the source … used to generate
-cache*).
+Après chaque changement de version d’ESP-IDF, lancer `idf.py fullclean` :
+sinon CMake garde l’ancien chemin d’ESP-IDF en cache et la compilation
+échoue (*does not match the source … used to generate cache*).
 
 Sur le module :
 
@@ -377,7 +372,7 @@ compile toujours.
 ### 1. Une issue par tâche
 
 Bug, fonctionnalité, documentation : on crée d’abord une issue
-(*Issues → New issue*, ou `gh issue create`). Un titre court, et dans la
+(*Issues → New issue*). Un titre court, et dans la
 description ce qu’il faut faire et comment vérifier que c’est fait. On
 s’assigne l’issue avant de commencer, pour éviter de travailler à deux sur la
 même chose.
@@ -388,20 +383,18 @@ Créer la branche **depuis l’issue** la relie automatiquement : elle apparaît
 dans la section *Development* de l’issue, et la pull request y sera liée
 aussi.
 
-- **Sur GitHub** : page de l’issue → colonne de droite *Development* →
-  *Create a branch*. Garder le nom proposé, de la forme `<numéro>-<titre>`
-  (par exemple `12-afficher-salle-libre`) et la base `main`. Puis, en local :
+Sur GitHub : page de l’issue → colonne de droite *Development* →
+*Create a branch*. Garder le nom proposé, de la forme `<numéro>-<titre>`
+(par exemple `12-afficher-salle-libre`) et la base `main`. Puis, dans le
+terminal du conteneur :
 
-  ```bash
-  git fetch origin
-  git switch 12-afficher-salle-libre
-  ```
+```bash
+git fetch origin
+git switch 12-afficher-salle-libre
+```
 
-- **En ligne de commande** (même résultat) :
-
-  ```bash
-  gh issue develop 12 --checkout
-  ```
+`git push` et `git pull` fonctionnent dans le conteneur sans rien
+configurer : Dev Containers lui transmet les identifiants Git de la machine.
 
 Une branche = une issue. Pour une autre tâche, on crée une autre issue et une
 autre branche, toujours à partir de `main` à jour.
@@ -439,19 +432,20 @@ qu’un coéquipier aurait poussés entre-temps sur la branche. Si on préfère
 
 ```bash
 git push -u origin HEAD
-gh pr create --base main --fill
 ```
 
-ou, sur GitHub, le bouton *Compare & pull request* qui apparaît après le
-push. Dans la description :
+puis, sur GitHub, le bouton *Compare & pull request* qui apparaît en haut du
+dépôt après le push (ou *Pull requests → New pull request*, base `main`).
+Dans la description :
 
 - **`Closes #12`** : l’issue se fermera automatiquement au merge (`Fixes` et
   `Resolves` marchent aussi).
 - ce qui a changé et **comment l’avoir testé** (sur la carte ou non).
 - une photo de l’écran si l’affichage change.
 
-On peut ouvrir la PR tôt en brouillon (`gh pr create --draft`) pour montrer
-l’avancement, puis la passer en *Ready for review*.
+On peut ouvrir la PR tôt en brouillon (flèche à côté de *Create pull
+request* → *Create draft pull request*) pour montrer l’avancement, puis la
+passer en *Ready for review*.
 
 ### 6. Relecture
 
@@ -485,6 +479,7 @@ before merging*.
 | `main/ui.c` | Mise en page des écrans |
 | `main/wifi.c`, `rfid.c`, `buttons.c`, `settings.c`, `timekeeping.c` | Un périphérique ou un service chacun |
 | `components/epaper/` | Pilote de l’écran GDEW042T2 (porté de CalEPD) et petite couche de dessin avec une police 5×7 |
+| `.devcontainer/` | Environnement de développement : image ESP-IDF figée, utilisateur, accès USB, extensions VS Code ; règles udev d’OpenOCD pour la machine |
 
 Le pilote du RC522 est
 [abobija/rc522](https://components.espressif.com/components/abobija/rc522),
