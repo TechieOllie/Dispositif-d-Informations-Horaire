@@ -1,0 +1,22 @@
+// VS Code only reads keybindings from your *user* keybindings.json, never
+// from a project. To add these, Ctrl+Shift+P -> "Preferences: Open Keyboard
+// Shortcuts (JSON)" and paste the entries inside its [ ].
+//
+// They complete the ESP-IDF extension's own Ctrl+E chords (Cmd+I on macOS),
+// on letters the extension leaves free. Needs the tasks in .vscode/tasks.json.
+[
+  {
+    // Last crash: backtrace with file:line, from the core dump in flash
+    "key": "ctrl+e c",
+    "mac": "cmd+i c",
+    "command": "workbench.action.tasks.runTask",
+    "args": "Core dump: show last crash"
+  },
+  {
+    // Last crash, opened in GDB
+    "key": "ctrl+e shift+c",
+    "mac": "cmd+i shift+c",
+    "command": "workbench.action.tasks.runTask",
+    "args": "Core dump: open in GDB"
+  }
+]

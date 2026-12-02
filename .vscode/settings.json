@@ -1,0 +1,31 @@
+{
+  // Once .envrc is loaded, restart the other extensions so the ESP-IDF
+  // extension starts with the flake's environment (IDF_PATH, PATH...) and
+  // takes it as its ESP-IDF setup.
+  "direnv.restart.automatic": true,
+
+  // ESP-IDF extension. No idf.currentSetup / idf.customExtraVars: it finds
+  // ESP-IDF through the environment (and records idf.currentSetup itself).
+  "idf.showOnboardingOnInit": false,
+  "idf.flashType": "UART",
+  // "detect" picks the board's port; set your own in *User* settings if it
+  // guesses wrong (e.g. "idf.port": "/dev/ttyUSB0").
+  "idf.port": "detect",
+  // ESP-Prog (FT2232) JTAG probe: interface/ftdi/esp_ftdi.cfg + target/esp32.cfg
+  "idf.openOcdConfigs": ["board/esp32-wrover-kit-3.3v.cfg"],
+
+  "clangd.arguments": [
+    "--query-driver=/nix/store/*/bin/xtensa-esp*-elf-*",
+    "--background-index",
+    "--header-insertion=never"
+  ],
+  "C_Cpp.intelliSenseEngine": "disabled",
+
+  "files.associations": {
+    "Kconfig*": "kconfig",
+    "sdkconfig*": "properties"
+  },
+  "files.exclude": {
+    "managed_components": true
+  }
+}

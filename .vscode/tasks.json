@@ -1,0 +1,84 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build",
+      "type": "shell",
+      "command": "idf.py build",
+      "group": { "kind": "build", "isDefault": true },
+      // Compiler errors and warnings into the Problems panel. Written out
+      // here because "$gcc" comes from Microsoft's C/C++ extension, which
+      // this setup doesn't install.
+      "problemMatcher": {
+        "owner": "idf",
+        "source": "gcc",
+        "fileLocation": ["autoDetect", "${workspaceFolder}/build"],
+        "pattern": {
+          "regexp": "^(.*?):(\\d+):(\\d+):\\s+(?:fatal\\s+)?(error|warning):\\s+(.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      }
+    },
+    {
+      // idf.py finds the port by itself when only one board is plugged in;
+      // otherwise add "-p /dev/ttyUSB0".
+      "label": "Flash",
+      "type": "shell",
+      "command": "idf.py flash",
+      "problemMatcher": []
+    },
+    {
+      // Decodes panic backtraces into file:line. Quit with Ctrl+].
+      "label": "Flash and monitor",
+      "type": "shell",
+      "command": "idf.py flash monitor",
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "focus": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "Monitor",
+      "type": "shell",
+      "command": "idf.py monitor",
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "focus": true },
+      "problemMatcher": []
+    },
+    {
+      // After a crash: reads the core dump saved in flash over USB, then
+      // prints the crashed task's backtrace with file:line and its variables.
+      "label": "Core dump: show last crash",
+      "type": "shell",
+      "command": "idf.py coredump-info",
+      "problemMatcher": []
+    },
+    {
+      // Same core dump, opened in GDB to inspect any task and variable.
+      "label": "Core dump: open in GDB",
+      "type": "shell",
+      "command": "idf.py coredump-debug",
+      "presentation": { "panel": "dedicated", "focus": true },
+      "problemMatcher": []
+    },
+    {
+      // Settings menu (Wi-Fi, pins, admin cards...). Writes sdkconfig.
+      "label": "Menuconfig",
+      "type": "shell",
+      "command": "idf.py menuconfig",
+      "presentation": { "panel": "dedicated", "focus": true },
+      "problemMatcher": []
+    },
+    {
+      // Needed after editing sdkconfig.defaults*: they're only read when
+      // sdkconfig is created.
+      "label": "Full clean",
+      "type": "shell",
+      "command": "idf.py fullclean",
+      "problemMatcher": []
+    }
+  ]
+}
