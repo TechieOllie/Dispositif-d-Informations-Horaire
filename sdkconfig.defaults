@@ -1,0 +1,29 @@
+CONFIG_IDF_TARGET="esp32"
+
+# ESP32-WROOM-32D: 4 MB flash
+CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
+
+# Same layout as the original firmware, but at the standard 0x8000 offset
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_OFFSET=0x8000
+
+CONFIG_COMPILER_OPTIMIZATION_SIZE=y
+CONFIG_FREERTOS_HZ=1000
+
+# app_main runs the UI loop, including HTTP and JSON parsing
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+
+# The e-paper refresh blocks the UI task for a few seconds
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
+
+CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+
+# Debugging without a JTAG probe: on a crash, save a core dump to the
+# coredump partition, then reboot (a display in a corridor must recover).
+# Read it over USB with `idf.py coredump-info` or `idf.py coredump-debug`.
+# On the bench, menuconfig -> Component config -> ESP System Settings ->
+# Panic handler behaviour -> "GDBStub on panic" instead stops the chip and
+# lets `idf.py monitor` open GDB on the live crash.
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y

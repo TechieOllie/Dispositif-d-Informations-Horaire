@@ -1,0 +1,31 @@
+{
+  // ESP-IDF extension (inside the dev container). It finds the image's
+  // ESP-IDF through the environment export.sh sets up, and records
+  // idf.currentSetup itself.
+  "idf.showOnboardingOnInit": false,
+  "idf.flashType": "UART",
+  // Empty on purpose: replaces any idf.customExtraVars in your User
+  // settings (object settings aren't merged), such as paths left over from
+  // another ESP-IDF install, which would override the image's environment.
+  "idf.customExtraVars": {},
+  // No "idf.port" here: the default ("detect") applies, and a port set in
+  // your *User* settings (e.g. the RFC2217 address on macOS) isn't overridden.
+  // ESP-Prog (FT2232) JTAG probe: interface/ftdi/esp_ftdi.cfg + target/esp32.cfg
+  "idf.openOcdConfigs": [
+    "board/esp32-wrover-kit-3.3v.cfg"
+  ],
+  "clangd.arguments": [
+    "--query-driver=/opt/esp/tools/**/xtensa-esp*-elf-*",
+    "--background-index",
+    "--header-insertion=never"
+  ],
+  "C_Cpp.intelliSenseEngine": "disabled",
+  "files.associations": {
+    "Kconfig*": "kconfig",
+    "sdkconfig*": "properties"
+  },
+  "files.exclude": {
+    "managed_components": true
+  },
+  "idf.currentSetup": "/opt/esp/idf"
+}

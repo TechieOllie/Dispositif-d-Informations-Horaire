@@ -1,0 +1,24 @@
+menu "E-paper display (GDEW042T2)"
+
+    comment "4.2\" 400x300 panel on SPI2 (HSPI)"
+
+    config EPAPER_MOSI
+        int "MOSI (DIN)"
+        default 13
+    config EPAPER_CLK
+        int "CLK"
+        default 14
+    config EPAPER_CS
+        int "CS"
+        default 15
+    config EPAPER_DC
+        int "DC"
+        default 32
+    config EPAPER_RST
+        int "RST"
+        default 27
+    config EPAPER_BUSY
+        int "BUSY"
+        default 33
+
+endmenu

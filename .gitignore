@@ -1,0 +1,9 @@
+/build/
+/.cache/
+/managed_components/
+/sdkconfig
+/sdkconfig.old
+/sdkconfig.defaults.local
+
+# Flash dumps of the original firmware: they contain Wi-Fi credentials
+/dump*.bin

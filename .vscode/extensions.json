@@ -1,0 +1,8 @@
+{
+  // On your machine: only Dev Containers, to open the project in the
+  // ESP-IDF container. The ESP-IDF and clangd extensions are installed
+  // *inside* the container by .devcontainer/devcontainer.json.
+  "recommendations": ["ms-vscode-remote.remote-containers"],
+  // Its IntelliSense fights clangd over the same files.
+  "unwantedRecommendations": ["ms-vscode.cpptools"]
+}

@@ -1,0 +1,19 @@
+# clangd reads build/compile_commands.json (written by `idf.py build`), but
+# those are xtensa-esp32-elf-gcc command lines: --query-driver (in
+# .vscode/settings.json) lets clangd ask that compiler for its own include
+# paths and target, and the flags below are GCC/Xtensa-only ones clang would
+# otherwise report as errors.
+CompileFlags:
+  CompilationDatabase: build
+  Remove:
+    - -mlongcalls
+    - -mtext-section-literals
+    - -fstrict-volatile-bitfields
+    - -fno-tree-switch-conversion
+    - -fno-shrink-wrap
+    - -mdisable-hardware-atomics
+    - -specs=*
+    - -fzero-init-padding-bits=*
+Diagnostics:
+  # ESP-IDF's own headers aren't ours to fix.
+  UnusedIncludes: None
