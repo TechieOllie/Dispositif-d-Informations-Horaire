@@ -1,13 +1,8 @@
 {
-  "recommendations": [
-    // Loads .envrc into VS Code, so every extension (ESP-IDF included) sees
-    // the flake's ESP-IDF, toolchains, GDB and OpenOCD.
-    "mkhl.direnv",
-    // Build, flash, UART monitor, menuconfig, JTAG debugging, core dumps.
-    // Uses the ESP-IDF from the dev shell: never run its installer (EIM).
-    "espressif.esp-idf-extension",
-    "llvm-vs-code-extensions.vscode-clangd"
-  ],
+  // On your machine: only Dev Containers, to open the project in the
+  // ESP-IDF container. The ESP-IDF and clangd extensions are installed
+  // *inside* the container by .devcontainer/devcontainer.json.
+  "recommendations": ["ms-vscode-remote.remote-containers"],
   // Its IntelliSense fights clangd over the same files.
   "unwantedRecommendations": ["ms-vscode.cpptools"]
 }
