@@ -8,11 +8,20 @@ FROM espressif/idf:v5.5.2@sha256:05cbfc42ed2e987b8026722c15bf1d8523d3e4fd1b4ac04
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# clangd: IntelliSense (the ESP-IDF image has none); sudo; udev: device
-# names for the serial port detection.
+# sudo; udev: device names for the serial port detection.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends clangd sudo udev \
+ && apt-get install -y --no-install-recommends sudo udev \
  && rm -rf /var/lib/apt/lists/*
+
+# clangd for IntelliSense, from Espressif's LLVM build (esp-clang): stock
+# clangd (Ubuntu's included) has no Xtensa target and fails on every file
+# with "unknown target triple 'xtensa-esp32-unknown-elf'". The version is
+# the one this ESP-IDF pins in tools.json; /usr/local/bin/clangd keeps the
+# VS Code settings free of version numbers.
+RUN "$IDF_PATH/tools/idf_tools.py" --non-interactive install esp-clang \
+ && rm -rf "$IDF_TOOLS_PATH/dist" \
+ && ln -s "$(find "$IDF_TOOLS_PATH/tools/esp-clang" -path '*/bin/clangd' | head -1)" /usr/local/bin/clangd \
+ && clangd --version
 
 # Non-root user. Ubuntu 24.04 ships "ubuntu" with UID 1000: replace it, so
 # Dev Containers can give "dev" your own UID/GID (updateRemoteUserUID).
