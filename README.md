@@ -7,7 +7,8 @@ placé. Le projet s’appelait auparavant *WhatHereWhen*.
 Firmware en C pour un ESP32-WROOM-32D avec un écran e-paper 4,2", un lecteur
 RFID RC522 et quatre boutons. Il reprend le projet
 [AgenDynamics](https://github.com/Ben11rabe/AgenDynamics) de l’équipe
-précédente (même matériel, même API de planning), réécrit en ESP-IDF pur.
+précédente (même matériel, même API de planning), réécrit en ESP-IDF pur :
+voir [Projet d’origine](#projet-dorigine--agendynamics).
 
 **Sommaire**
 
@@ -21,6 +22,7 @@ précédente (même matériel, même API de planning), réécrit en ESP-IDF pur.
 - [Travailler en équipe : issues, branches, pull requests](#travailler-en-équipe--issues-branches-pull-requests)
 - [Organisation du code](#organisation-du-code)
 - [L’API de planning](#lapi-de-planning)
+- [Projet d’origine : AgenDynamics](#projet-dorigine--agendynamics)
 - [Différences avec l’ancien firmware](#différences-avec-lancien-firmware)
 - [Remarques](#remarques)
 
@@ -507,6 +509,36 @@ reçoit du XML (`<EventList>`), le firmware envoie
 ```
 
 Le module règle son horloge sur `UnixTimeStamp` : pas besoin de NTP.
+
+## Projet d’origine : AgenDynamics
+
+DIH reprend le travail de l’équipe précédente, dont le dépôt est
+**[Ben11rabe/AgenDynamics](https://github.com/Ben11rabe/AgenDynamics)**. On
+y trouve :
+
+- **leur firmware** : PlatformIO, ESP-IDF 5.4 et C++, avec les bibliothèques
+  CalEPD et Adafruit-GFX pour l’écran ;
+- **le matériel** : schémas et PCB (captures dans le dépôt), photos du
+  montage, tableaux de câblage ;
+- **leurs notes sur l’écran 6"** (dalle ED060SC4 de Kindle 2, interface
+  parallèle), prévu pour la suite mais jamais testé faute de PCB ;
+- leur README, qui décrit les objectifs : lisibilité, coût inférieur à 30 €
+  par module, accès maintenance par badge NFC.
+
+Ce que DIH en a gardé : le **matériel et le câblage** (mêmes broches), l’**API
+de planning**, la **liste des salles** avec leurs identifiants, et le
+**parcours du menu** (badge → bâtiment → étage → salle). Le firmware, lui, a
+été réécrit (voir la section suivante).
+
+Le firmware qui tournait sur les modules livrés (version `23bc8d3-dirty`,
+compilée le 15 janvier 2026) contenait des modifications jamais committées :
+il ne correspond pas exactement au code d’AgenDynamics. Il a été analysé à
+partir d’un dump de la flash avant d’avoir accès au dépôt. Les dumps
+(`dump*.bin`) ne sont pas versionnés, car ils contiennent un mot de passe
+Wi-Fi.
+
+Ce dépôt-ci s’appelait `TechieOllie/WhatHereWhen` : les anciennes URL
+redirigent vers `TechieOllie/DIH`.
 
 ## Différences avec l’ancien firmware
 
