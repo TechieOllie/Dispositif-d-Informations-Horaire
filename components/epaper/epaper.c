@@ -1,0 +1,185 @@
+#include "epaper.h"
+
+#include <string.h>
+
+#include "driver/gpio.h"
+#include "driver/spi_master.h"
+#include "esp_check.h"
+#include "esp_log.h"
+#include "esp_timer.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "sdkconfig.h"
+
+static const char *TAG = "epaper";
+
+#define EPAPER_HOST       SPI2_HOST
+#define EPAPER_CLOCK_HZ   (4 * 1000 * 1000)
+#define EPAPER_CHUNK      4000  // bytes per SPI transaction (DMA limit is 4092)
+#define BUSY_TIMEOUT_US   (10 * 1000 * 1000)
+
+static spi_device_handle_t s_spi;
+// In internal RAM (.bss) so the SPI DMA can read it directly.
+static uint8_t s_framebuffer[EPAPER_BUFFER_SIZE] __attribute__((aligned(4)));
+
+// Full-refresh waveforms (LUTs) of the panel: VCOM, WW, BW, WB, BB.
+static const uint8_t lut_vcom[44] = {
+    0x40, 0x17, 0x00, 0x00, 0x00, 0x02,
+    0x00, 0x17, 0x17, 0x00, 0x00, 0x02,
+    0x00, 0x0A, 0x01, 0x00, 0x00, 0x01,
+    0x00, 0x0E, 0x0E, 0x00, 0x00, 0x02,
+};
+static const uint8_t lut_white[42] = {  // WW and BW
+    0x40, 0x17, 0x00, 0x00, 0x00, 0x02,
+    0x90, 0x17, 0x17, 0x00, 0x00, 0x02,
+    0x40, 0x0A, 0x01, 0x00, 0x00, 0x01,
+    0xA0, 0x0E, 0x0E, 0x00, 0x00, 0x02,
+};
+static const uint8_t lut_black[42] = {  // WB and BB
+    0x80, 0x17, 0x00, 0x00, 0x00, 0x02,
+    0x90, 0x17, 0x17, 0x00, 0x00, 0x02,
+    0x80, 0x0A, 0x01, 0x00, 0x00, 0x01,
+    0x50, 0x0E, 0x0E, 0x00, 0x00, 0x02,
+};
+
+static void send(const uint8_t *data, size_t len, bool is_command)
+{
+    gpio_set_level(CONFIG_EPAPER_DC, is_command ? 0 : 1);
+    while (len > 0) {
+        size_t n = len > EPAPER_CHUNK ? EPAPER_CHUNK : len;
+        spi_transaction_t t = {.length = n * 8, .tx_buffer = data};
+        ESP_ERROR_CHECK(spi_device_polling_transmit(s_spi, &t));
+        data += n;
+        len -= n;
+    }
+}
+
+static void command(uint8_t cmd)
+{
+    send(&cmd, 1, true);
+}
+
+// Most of this controller's settings must be sent one byte per transaction.
+static void command_bytes(uint8_t cmd, const uint8_t *data, size_t len)
+{
+    command(cmd);
+    for (size_t i = 0; i < len; i++) send(&data[i], 1, false);
+}
+
+#define COMMAND(cmd, ...)                                         \
+    do {                                                          \
+        const uint8_t data_[] = {__VA_ARGS__};                    \
+        command_bytes((cmd), data_, sizeof data_);                \
+    } while (0)
+
+static void wait_busy(const char *what)
+{
+    // BUSY is low while the controller works.
+    int64_t start = esp_timer_get_time();
+    while (gpio_get_level(CONFIG_EPAPER_BUSY) == 0) {
+        if (esp_timer_get_time() - start > BUSY_TIMEOUT_US) {
+            ESP_LOGW(TAG, "%s: still busy after %d s", what, BUSY_TIMEOUT_US / 1000000);
+            return;
+        }
+        vTaskDelay(pdMS_TO_TICKS(10));
+    }
+}
+
+static void hardware_reset(void)
+{
+    gpio_set_level(CONFIG_EPAPER_RST, 0);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    gpio_set_level(CONFIG_EPAPER_RST, 1);
+    vTaskDelay(pdMS_TO_TICKS(10));
+}
+
+static void wake_up(void)
+{
+    hardware_reset();
+    COMMAND(0x01, 0x03, 0x00, 0x2B, 0x2B);  // power setting
+    COMMAND(0x06, 0x17, 0x17, 0x17);        // booster soft start
+    COMMAND(0x00, 0x3F);                    // panel setting: B/W, LUT from registers
+    COMMAND(0x30, 0x3A);                    // PLL: 100 Hz
+    COMMAND(0x61, EPAPER_WIDTH >> 8, EPAPER_WIDTH & 0xFF,
+                  EPAPER_HEIGHT >> 8, EPAPER_HEIGHT & 0xFF);  // resolution
+    COMMAND(0x82, 0x12);                    // VCOM DC: -1.0 V
+    COMMAND(0x50, 0xD7);                    // VCOM/data interval, floating border
+    command(0x04);                          // power on
+    wait_busy("power on");
+
+    command(0x20);
+    send(lut_vcom, sizeof lut_vcom, false);
+    command(0x21);
+    send(lut_white, sizeof lut_white, false);
+    command(0x22);
+    send(lut_white, sizeof lut_white, false);
+    command(0x23);
+    send(lut_black, sizeof lut_black, false);
+    command(0x24);
+    send(lut_black, sizeof lut_black, false);
+}
+
+static void deep_sleep(void)
+{
+    COMMAND(0x50, 0x17);  // floating border
+    command(0x02);        // power off
+    wait_busy("power off");
+    COMMAND(0x07, 0xA5);  // deep sleep; only a hardware reset wakes it
+}
+
+esp_err_t epaper_init(void)
+{
+    const gpio_config_t outputs = {
+        .pin_bit_mask = BIT64(CONFIG_EPAPER_DC) | BIT64(CONFIG_EPAPER_RST),
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    ESP_RETURN_ON_ERROR(gpio_config(&outputs), TAG, "gpio");
+    const gpio_config_t busy = {
+        .pin_bit_mask = BIT64(CONFIG_EPAPER_BUSY),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+    };
+    ESP_RETURN_ON_ERROR(gpio_config(&busy), TAG, "gpio");
+    gpio_set_level(CONFIG_EPAPER_DC, 1);
+    gpio_set_level(CONFIG_EPAPER_RST, 1);
+
+    const spi_bus_config_t bus = {
+        .mosi_io_num = CONFIG_EPAPER_MOSI,
+        .miso_io_num = -1,
+        .sclk_io_num = CONFIG_EPAPER_CLK,
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .max_transfer_sz = EPAPER_CHUNK,
+    };
+    ESP_RETURN_ON_ERROR(spi_bus_initialize(EPAPER_HOST, &bus, SPI_DMA_CH_AUTO), TAG, "spi bus");
+
+    const spi_device_interface_config_t dev = {
+        .mode = 0,
+        .clock_speed_hz = EPAPER_CLOCK_HZ,
+        .spics_io_num = CONFIG_EPAPER_CS,
+        .flags = SPI_DEVICE_HALFDUPLEX | SPI_DEVICE_3WIRE,
+        .queue_size = 1,
+    };
+    ESP_RETURN_ON_ERROR(spi_bus_add_device(EPAPER_HOST, &dev, &s_spi), TAG, "spi device");
+
+    memset(s_framebuffer, 0xFF, sizeof s_framebuffer);
+    return ESP_OK;
+}
+
+uint8_t *epaper_framebuffer(void)
+{
+    return s_framebuffer;
+}
+
+esp_err_t epaper_update(void)
+{
+    int64_t start = esp_timer_get_time();
+    wake_up();
+    command(0x13);  // new image
+    send(s_framebuffer, sizeof s_framebuffer, false);
+    command(0x12);  // refresh
+    wait_busy("refresh");
+    deep_sleep();
+    ESP_LOGI(TAG, "refreshed in %lld ms", (esp_timer_get_time() - start) / 1000);
+    return ESP_OK;
+}
