@@ -8,8 +8,8 @@
 
 #include "esp_err.h"
 
-#define EPAPER_WIDTH  400
-#define EPAPER_HEIGHT 300
+#define EPAPER_WIDTH       400
+#define EPAPER_HEIGHT      300
 #define EPAPER_BUFFER_SIZE (EPAPER_WIDTH * EPAPER_HEIGHT / 8)
 
 // Sets up SPI2 and the control pins. Call before anything else on SPI2.

@@ -16,7 +16,7 @@ typedef struct {
 } course_t;
 
 typedef struct {
-    char room[64];  // "Salle"
+    char room[64];                           // "Salle"
     course_t courses[PLANNING_MAX_COURSES];  // sorted by start
     size_t count;
     int64_t server_time;  // "UnixTimeStamp", 0 if absent

@@ -16,5 +16,5 @@ void ui_list(const char *title, const char *const *items, size_t count, size_t s
 
 // `now` as for planning_slots(). `offline`: the data is from `fetched_at`
 // ("HH:MM") because the last refresh failed.
-void ui_planning(const char *fallback_room_name, const planning_t *planning, const char *now,
-                 bool offline, const char *fetched_at);
+void ui_planning(const char *fallback_room_name, const planning_t *planning, const char *now, bool offline,
+                 const char *fetched_at);
