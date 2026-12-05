@@ -23,7 +23,9 @@ typedef struct {
 static esp_err_t on_http_event(esp_http_client_event_t *evt)
 {
     body_t *body = evt->user_data;
-    if (evt->event_id != HTTP_EVENT_ON_DATA || body->overflow) return ESP_OK;
+    if (evt->event_id != HTTP_EVENT_ON_DATA || body->overflow) {
+        return ESP_OK;
+    }
     if (body->len + evt->data_len > MAX_RESPONSE) {
         body->overflow = true;
         return ESP_OK;
@@ -53,7 +55,9 @@ bool planning_fetch(int room_id, planning_t *out)
         .user_data = &body,
     };
     esp_http_client_handle_t client = esp_http_client_init(&config);
-    if (!client) return false;
+    if (!client) {
+        return false;
+    }
     esp_http_client_set_header(client, "Accept", "application/json");
     esp_err_t err = esp_http_client_perform(client);
     int status = esp_http_client_get_status_code(client);
@@ -84,7 +88,9 @@ static void copy_field(const cJSON *object, const char *key, char *out, size_t s
 static void copy_datetime(const cJSON *object, const char *key, char out[20])
 {
     copy_field(object, key, out, 20);  // "2026-12-02T08:00:00" -> "2026-12-02 08:00:00"
-    if (out[10] == 'T') out[10] = ' ';
+    if (out[10] == 'T') {
+        out[10] = ' ';
+    }
 }
 
 static int cmp_start(const void *a, const void *b)
@@ -104,8 +110,7 @@ bool planning_parse(const char *json, planning_t *out)
     const cJSON *code = cJSON_GetObjectItemCaseSensitive(root, "Code");
     if (cJSON_IsString(code) && strcmp(code->valuestring, "OK") != 0) {
         const cJSON *error = cJSON_GetObjectItemCaseSensitive(root, "Erreur");
-        ESP_LOGE(TAG, "API error %s: %s", code->valuestring,
-                 cJSON_IsString(error) ? error->valuestring : "");
+        ESP_LOGE(TAG, "API error %s: %s", code->valuestring, cJSON_IsString(error) ? error->valuestring : "");
         cJSON_Delete(root);
         return false;
     }
@@ -113,7 +118,9 @@ bool planning_parse(const char *json, planning_t *out)
     memset(out, 0, sizeof *out);
     copy_field(root, "Salle", out->room, sizeof out->room);
     const cJSON *timestamp = cJSON_GetObjectItemCaseSensitive(root, "UnixTimeStamp");
-    if (cJSON_IsNumber(timestamp)) out->server_time = (int64_t)timestamp->valuedouble;
+    if (cJSON_IsNumber(timestamp)) {
+        out->server_time = (int64_t)timestamp->valuedouble;
+    }
 
     const cJSON *item;
     cJSON_ArrayForEach(item, cJSON_GetObjectItemCaseSensitive(root, "LesCours"))
@@ -138,8 +145,12 @@ planning_slots_t planning_slots(const planning_t *planning, const char *now)
 {
     planning_slots_t slots = {0};
     if (!now) {
-        if (planning->count > 0) slots.current = &planning->courses[0];
-        if (planning->count > 1) slots.next = &planning->courses[1];
+        if (planning->count > 0) {
+            slots.current = &planning->courses[0];
+        }
+        if (planning->count > 1) {
+            slots.next = &planning->courses[1];
+        }
         return slots;
     }
     for (size_t i = 0; i < planning->count; i++) {

@@ -6,7 +6,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
-#define POLL_MS       10
+#define POLL_MS        10
 #define DEBOUNCE_POLLS 3  // a level must hold 30 ms to count
 
 static const struct {
@@ -25,7 +25,9 @@ static void buttons_task(void *arg)
     (void)arg;
     int stable[COUNT];
     int changed_for[COUNT] = {0};
-    for (size_t i = 0; i < COUNT; i++) stable[i] = 1;
+    for (size_t i = 0; i < COUNT; i++) {
+        stable[i] = 1;
+    }
 
     for (;;) {
         for (size_t i = 0; i < COUNT; i++) {
@@ -35,7 +37,9 @@ static void buttons_task(void *arg)
             } else if (++changed_for[i] >= DEBOUNCE_POLLS) {
                 stable[i] = level;
                 changed_for[i] = 0;
-                if (level == 0) app_post(BUTTONS[i].event);
+                if (level == 0) {
+                    app_post(BUTTONS[i].event);
+                }
             }
         }
         vTaskDelay(pdMS_TO_TICKS(POLL_MS));
@@ -48,7 +52,9 @@ void buttons_start(void)
         .mode = GPIO_MODE_INPUT,
         .pull_up_en = GPIO_PULLUP_ENABLE,
     };
-    for (size_t i = 0; i < COUNT; i++) config.pin_bit_mask |= BIT64(BUTTONS[i].gpio);
+    for (size_t i = 0; i < COUNT; i++) {
+        config.pin_bit_mask |= BIT64(BUTTONS[i].gpio);
+    }
     ESP_ERROR_CHECK(gpio_config(&config));
     xTaskCreate(buttons_task, "buttons", 2048, NULL, 5, NULL);
 }

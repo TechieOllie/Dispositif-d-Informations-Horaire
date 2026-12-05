@@ -98,7 +98,9 @@ static const room_t ROOMS[] = {
 const room_t *room_by_id(int id)
 {
     for (size_t i = 0; i < ROOM_COUNT; i++) {
-        if (ROOMS[i].id == id) return &ROOMS[i];
+        if (ROOMS[i].id == id) {
+            return &ROOMS[i];
+        }
     }
     return NULL;
 }
@@ -112,7 +114,9 @@ int room_floor(const room_t *room)
 {
     // First digit after the building letter: "B108" -> 1, "DS02" -> 0.
     for (const char *p = room->name + 1; *p; p++) {
-        if (isdigit((unsigned char)*p)) return *p - '0';
+        if (isdigit((unsigned char)*p)) {
+            return *p - '0';
+        }
     }
     return 0;
 }
@@ -137,7 +141,9 @@ size_t room_buildings(char *out, size_t max)
     size_t n = 0;
     for (size_t i = 0; i < ROOM_COUNT; i++) {
         char b = room_building(&ROOMS[i]);
-        if (!memchr(out, b, n) && n < max) out[n++] = b;
+        if (!memchr(out, b, n) && n < max) {
+            out[n++] = b;
+        }
     }
     qsort(out, n, sizeof *out, cmp_char);
     return n;
@@ -147,11 +153,17 @@ size_t room_floors(char building, int *out, size_t max)
 {
     size_t n = 0;
     for (size_t i = 0; i < ROOM_COUNT; i++) {
-        if (room_building(&ROOMS[i]) != building) continue;
+        if (room_building(&ROOMS[i]) != building) {
+            continue;
+        }
         int floor = room_floor(&ROOMS[i]);
         size_t j = 0;
-        while (j < n && out[j] != floor) j++;
-        if (j == n && n < max) out[n++] = floor;
+        while (j < n && out[j] != floor) {
+            j++;
+        }
+        if (j == n && n < max) {
+            out[n++] = floor;
+        }
     }
     qsort(out, n, sizeof *out, cmp_int);
     return n;
@@ -161,7 +173,9 @@ size_t rooms_on(char building, int floor, const room_t **out, size_t max)
 {
     size_t n = 0;
     for (size_t i = 0; i < ROOM_COUNT && n < max; i++) {
-        if (room_building(&ROOMS[i]) == building && room_floor(&ROOMS[i]) == floor) out[n++] = &ROOMS[i];
+        if (room_building(&ROOMS[i]) == building && room_floor(&ROOMS[i]) == floor) {
+            out[n++] = &ROOMS[i];
+        }
     }
     qsort(out, n, sizeof *out, cmp_room);
     return n;

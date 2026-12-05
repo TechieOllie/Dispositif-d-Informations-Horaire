@@ -13,16 +13,17 @@
 
 static const char *TAG = "epaper";
 
-#define EPAPER_HOST       SPI2_HOST
-#define EPAPER_CLOCK_HZ   (4 * 1000 * 1000)
-#define EPAPER_CHUNK      4000  // bytes per SPI transaction (DMA limit is 4092)
-#define BUSY_TIMEOUT_US   (10 * 1000 * 1000)
+#define EPAPER_HOST     SPI2_HOST
+#define EPAPER_CLOCK_HZ (4 * 1000 * 1000)
+#define EPAPER_CHUNK    4000  // bytes per SPI transaction (DMA limit is 4092)
+#define BUSY_TIMEOUT_US (10 * 1000 * 1000)
 
 static spi_device_handle_t s_spi;
 // In internal RAM (.bss) so the SPI DMA can read it directly.
 static uint8_t s_framebuffer[EPAPER_BUFFER_SIZE] __attribute__((aligned(4)));
 
 // Full-refresh waveforms (LUTs) of the panel: VCOM, WW, BW, WB, BB.
+// clang-format off
 static const uint8_t lut_vcom[44] = {
     0x40, 0x17, 0x00, 0x00, 0x00, 0x02,
     0x00, 0x17, 0x17, 0x00, 0x00, 0x02,
@@ -41,6 +42,7 @@ static const uint8_t lut_black[42] = {  // WB and BB
     0x80, 0x0A, 0x01, 0x00, 0x00, 0x01,
     0x50, 0x0E, 0x0E, 0x00, 0x00, 0x02,
 };
+// clang-format on
 
 static void send(const uint8_t *data, size_t len, bool is_command)
 {
@@ -63,13 +65,15 @@ static void command(uint8_t cmd)
 static void command_bytes(uint8_t cmd, const uint8_t *data, size_t len)
 {
     command(cmd);
-    for (size_t i = 0; i < len; i++) send(&data[i], 1, false);
+    for (size_t i = 0; i < len; i++) {
+        send(&data[i], 1, false);
+    }
 }
 
-#define COMMAND(cmd, ...)                                         \
-    do {                                                          \
-        const uint8_t data_[] = {__VA_ARGS__};                    \
-        command_bytes((cmd), data_, sizeof data_);                \
+#define COMMAND(cmd, ...)                          \
+    do {                                           \
+        const uint8_t data_[] = {__VA_ARGS__};     \
+        command_bytes((cmd), data_, sizeof data_); \
     } while (0)
 
 static void wait_busy(const char *what)
@@ -100,11 +104,10 @@ static void wake_up(void)
     COMMAND(0x06, 0x17, 0x17, 0x17);        // booster soft start
     COMMAND(0x00, 0x3F);                    // panel setting: B/W, LUT from registers
     COMMAND(0x30, 0x3A);                    // PLL: 100 Hz
-    COMMAND(0x61, EPAPER_WIDTH >> 8, EPAPER_WIDTH & 0xFF,
-                  EPAPER_HEIGHT >> 8, EPAPER_HEIGHT & 0xFF);  // resolution
-    COMMAND(0x82, 0x12);                    // VCOM DC: -1.0 V
-    COMMAND(0x50, 0xD7);                    // VCOM/data interval, floating border
-    command(0x04);                          // power on
+    COMMAND(0x61, EPAPER_WIDTH >> 8, EPAPER_WIDTH & 0xFF, EPAPER_HEIGHT >> 8, EPAPER_HEIGHT & 0xFF);  // resolution
+    COMMAND(0x82, 0x12);                                                                              // VCOM DC: -1.0 V
+    COMMAND(0x50, 0xD7);  // VCOM/data interval, floating border
+    command(0x04);        // power on
     wait_busy("power on");
 
     command(0x20);

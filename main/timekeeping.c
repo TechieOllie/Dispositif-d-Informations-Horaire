@@ -19,9 +19,13 @@ void timekeeping_init(void)
 
 void timekeeping_set_unix(int64_t unix_seconds)
 {
-    if (unix_seconds < VALID_AFTER) return;
+    if (unix_seconds < VALID_AFTER) {
+        return;
+    }
     time_t now = time(NULL);
-    if (llabs((long long)now - unix_seconds) <= 2) return;
+    if (llabs((long long)now - unix_seconds) <= 2) {
+        return;
+    }
     struct timeval tv = {.tv_sec = (time_t)unix_seconds};
     settimeofday(&tv, NULL);
     char text[20];
@@ -32,7 +36,9 @@ void timekeeping_set_unix(int64_t unix_seconds)
 bool timekeeping_now(char out[20])
 {
     time_t now = time(NULL);
-    if (now < VALID_AFTER) return false;
+    if (now < VALID_AFTER) {
+        return false;
+    }
     struct tm local;
     localtime_r(&now, &local);
     strftime(out, 20, "%Y-%m-%d %H:%M:%S", &local);
