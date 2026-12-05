@@ -2,9 +2,8 @@ idf_component_register(
     SRCS
         "main.c"
         "app.c"
-        "buttons.c"
+       
         "planning.c"
-        "rfid.c"
         "rooms.c"
         "settings.c"
         "text.c"
