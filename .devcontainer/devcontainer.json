@@ -26,7 +26,10 @@
     "vscode": {
       "extensions": [
         "espressif.esp-idf-extension",
-        "llvm-vs-code-extensions.vscode-clangd"
+        "llvm-vs-code-extensions.vscode-clangd",
+        // CMakeLists.txt highlighting only: no configure/build, which stay
+        // with idf.py (see unwantedRecommendations in .vscode/extensions.json).
+        "twxs.cmake"
       ]
     }
   }
