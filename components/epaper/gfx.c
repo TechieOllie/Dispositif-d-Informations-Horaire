@@ -14,7 +14,9 @@ void gfx_clear(gfx_color_t color)
 
 void gfx_pixel(int x, int y, gfx_color_t color)
 {
-    if (x < 0 || x >= EPAPER_WIDTH || y < 0 || y >= EPAPER_HEIGHT) return;
+    if (x < 0 || x >= EPAPER_WIDTH || y < 0 || y >= EPAPER_HEIGHT) {
+        return;
+    }
     uint8_t *byte = &epaper_framebuffer()[y * (EPAPER_WIDTH / 8) + x / 8];
     uint8_t bit = 0x80 >> (x % 8);
     if (color == GFX_WHITE) {
@@ -27,7 +29,9 @@ void gfx_pixel(int x, int y, gfx_color_t color)
 void gfx_fill_rect(int x, int y, int w, int h, gfx_color_t color)
 {
     for (int j = y; j < y + h; j++) {
-        for (int i = x; i < x + w; i++) gfx_pixel(i, j, color);
+        for (int i = x; i < x + w; i++) {
+            gfx_pixel(i, j, color);
+        }
     }
 }
 
@@ -67,7 +71,9 @@ void gfx_text(int x, int y, const char *text, int scale, gfx_color_t color)
 int gfx_text_width(const char *text, int scale)
 {
     int n = 0;
-    while (text[n] && text[n] != '\n') n++;
+    while (text[n] && text[n] != '\n') {
+        n++;
+    }
     return n > 0 ? (n * GFX_CHAR_W - 1) * scale : 0;
 }
 

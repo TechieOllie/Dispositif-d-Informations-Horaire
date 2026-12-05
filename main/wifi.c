@@ -12,7 +12,7 @@
 
 static const char *TAG = "wifi";
 
-#define CONNECTED_BIT BIT0
+#define CONNECTED_BIT  BIT0
 #define RETRY_DELAY_US (5 * 1000 * 1000)
 
 static EventGroupHandle_t s_events;
@@ -33,8 +33,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *event = data;
         xEventGroupClearBits(s_events, CONNECTED_BIT);
-        ESP_LOGW(TAG, "disconnected (reason %d), retrying in %d s", event->reason,
-                 RETRY_DELAY_US / 1000000);
+        ESP_LOGW(TAG, "disconnected (reason %d), retrying in %d s", event->reason, RETRY_DELAY_US / 1000000);
         esp_timer_stop(s_retry_timer);
         esp_timer_start_once(s_retry_timer, RETRY_DELAY_US);
     } else if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {

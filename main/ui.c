@@ -10,13 +10,13 @@
 
 static const char *TAG = "ui";
 
-#define W EPAPER_WIDTH
-#define H EPAPER_HEIGHT
-#define MARGIN 10
+#define W           EPAPER_WIDTH
+#define H           EPAPER_HEIGHT
+#define MARGIN      10
 #define COLS(scale) ((W - 2 * MARGIN) / (GFX_CHAR_W * (scale)))  // 31 at scale 2
 
-#define LIST_TOP 44
-#define LIST_ROW 26
+#define LIST_TOP  44
+#define LIST_ROW  26
 #define LIST_ROWS 9
 
 // What is on the panel now, to skip refreshes that wouldn't change anything.
@@ -26,7 +26,9 @@ static bool s_shown_valid;
 static void present(void)
 {
     const uint8_t *fb = epaper_framebuffer();
-    if (s_shown_valid && memcmp(fb, s_shown, sizeof s_shown) == 0) return;
+    if (s_shown_valid && memcmp(fb, s_shown, sizeof s_shown) == 0) {
+        return;
+    }
     epaper_update();
     memcpy(s_shown, fb, sizeof s_shown);
     s_shown_valid = true;
@@ -67,7 +69,9 @@ void ui_message(const char *title, const char *detail)
     centered_fit(110, title, 2);
     char lines[3][TEXT_LINE_MAX];
     size_t n = text_wrap(detail, COLS(2), lines, 3);
-    for (size_t i = 0; i < n; i++) gfx_text_centered(150 + 24 * (int)i, lines[i], 2, GFX_BLACK);
+    for (size_t i = 0; i < n; i++) {
+        gfx_text_centered(150 + 24 * (int)i, lines[i], 2, GFX_BLACK);
+    }
     present();
 }
 
@@ -94,8 +98,12 @@ void ui_list(const char *title, const char *const *items, size_t count, size_t s
         text_fit(MARGIN + 4, y, items[i], 2, COLS(2) - 2, color);
     }
     // Scroll hints
-    if (first > 0) gfx_text(W - MARGIN - 12, 12, "^", 2, GFX_BLACK);
-    if (first + LIST_ROWS < count) gfx_text(W - MARGIN - 12, H - 18, "v", 2, GFX_BLACK);
+    if (first > 0) {
+        gfx_text(W - MARGIN - 12, 12, "^", 2, GFX_BLACK);
+    }
+    if (first + LIST_ROWS < count) {
+        gfx_text(W - MARGIN - 12, H - 18, "v", 2, GFX_BLACK);
+    }
     present();
 }
 
@@ -111,8 +119,7 @@ static void format_slot(const course_t *course, const char *now, char *out, size
 
 // A course block: header ("EN COURS") with times on the right, the course
 // name wrapped on up to `label_lines` lines, then the teachers.
-static void draw_course(int y, const char *header, const course_t *course, const char *now,
-                        size_t label_lines)
+static void draw_course(int y, const char *header, const course_t *course, const char *now, size_t label_lines)
 {
     gfx_text(MARGIN, y, header, 2, GFX_BLACK);
     char slot[24];
@@ -122,12 +129,14 @@ static void draw_course(int y, const char *header, const course_t *course, const
     char lines[4][TEXT_LINE_MAX];
     size_t n = text_wrap(course->label, COLS(2), lines, label_lines);
     y += 26;
-    for (size_t i = 0; i < n; i++, y += 22) gfx_text(MARGIN, y, lines[i], 2, GFX_BLACK);
+    for (size_t i = 0; i < n; i++, y += 22) {
+        gfx_text(MARGIN, y, lines[i], 2, GFX_BLACK);
+    }
     text_fit(MARGIN, y + 4, course->teachers, 2, COLS(2), GFX_BLACK);
 }
 
-void ui_planning(const char *fallback_room_name, const planning_t *planning, const char *now,
-                 bool offline, const char *fetched_at)
+void ui_planning(const char *fallback_room_name, const planning_t *planning, const char *now, bool offline,
+                 const char *fetched_at)
 {
     planning_slots_t slots = planning_slots(planning, now);
 

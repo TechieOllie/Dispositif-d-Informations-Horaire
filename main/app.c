@@ -19,7 +19,7 @@
 
 static const char *TAG = "app";
 
-#define SECONDS(s) ((int64_t)(s) * 1000000)
+#define SECONDS(s)        ((int64_t)(s) * 1000000)
 #define REFRESH_US        SECONDS(CONFIG_DIH_REFRESH_MINUTES * 60)
 #define RETRY_US          SECONDS(30)  // while there is nothing to show yet
 #define REDRAW_US         SECONDS(30)  // re-check which course is current
@@ -33,7 +33,7 @@ static const char *TAG = "app";
 typedef enum {
     SCREEN_MAINTENANCE,  // no room configured
     SCREEN_PLANNING,
-    SCREEN_BUILDINGS,    // maintenance menu, 3 levels
+    SCREEN_BUILDINGS,  // maintenance menu, 3 levels
     SCREEN_FLOORS,
     SCREEN_ROOMS,
 } screen_t;
@@ -54,8 +54,8 @@ static struct {
     // Planning of room_id, if have_planning
     planning_t planning;
     bool have_planning;
-    bool offline;            // last refresh failed
-    char fetched_at[6];      // "HH:MM" of the last successful refresh
+    bool offline;        // last refresh failed
+    char fetched_at[6];  // "HH:MM" of the last successful refresh
     int64_t last_fetch_us, last_draw_us, last_input_us;
 } s = {.room_id = -1};
 
@@ -63,7 +63,9 @@ static planning_t s_fetched;  // fetch target, so a failure keeps the old planni
 
 void app_post(app_event_t event)
 {
-    if (s.queue) xQueueSend(s.queue, &event, 0);
+    if (s.queue) {
+        xQueueSend(s.queue, &event, 0);
+    }
 }
 
 static bool in_menu(void)
@@ -79,8 +81,7 @@ static void show_planning(void)
     const char *name = room ? room->name : "Salle";
     s.last_draw_us = esp_timer_get_time();
     if (!s.have_planning) {
-        ui_message(name, wifi_connected() ? "Planning indisponible, nouvel essai bientot"
-                                          : "Pas de connexion Wi-Fi");
+        ui_message(name, wifi_connected() ? "Planning indisponible, nouvel essai bientot" : "Pas de connexion Wi-Fi");
         return;
     }
     char now[20];
@@ -97,7 +98,9 @@ static void refresh_planning(void)
         s.have_planning = true;
         s.offline = false;
         char now[20];
-        if (timekeeping_now(now)) snprintf(s.fetched_at, sizeof s.fetched_at, "%.5s", now + 11);
+        if (timekeeping_now(now)) {
+            snprintf(s.fetched_at, sizeof s.fetched_at, "%.5s", now + 11);
+        }
     } else {
         s.offline = true;
     }
@@ -139,10 +142,11 @@ static void show_floors(void)
 static void show_rooms(void)
 {
     const char *items[MAX_ROOMS];
-    for (size_t i = 0; i < s.room_count; i++) items[i] = s.rooms[i]->name;
+    for (size_t i = 0; i < s.room_count; i++) {
+        items[i] = s.rooms[i]->name;
+    }
     char title[32];
-    snprintf(title, sizeof title, "Batiment %c, etage %d : salle", s.buildings[s.building],
-             s.floors[s.floor]);
+    snprintf(title, sizeof title, "Batiment %c, etage %d : salle", s.buildings[s.building], s.floors[s.floor]);
     s.screen = SCREEN_ROOMS;
     ui_list(title, items, s.room_count, s.room);
 }
@@ -154,7 +158,9 @@ static void open_buildings(void)
     s.building_count = room_buildings(s.buildings, MAX_BUILDINGS);
     s.building = 0;
     for (size_t i = 0; current && i < s.building_count; i++) {
-        if (s.buildings[i] == room_building(current)) s.building = i;
+        if (s.buildings[i] == room_building(current)) {
+            s.building = i;
+        }
     }
     show_buildings();
 }
@@ -166,7 +172,9 @@ static void open_floors(void)
     s.floor_count = room_floors(building, s.floors, MAX_FLOORS);
     s.floor = 0;
     for (size_t i = 0; current && room_building(current) == building && i < s.floor_count; i++) {
-        if (s.floors[i] == room_floor(current)) s.floor = i;
+        if (s.floors[i] == room_floor(current)) {
+            s.floor = i;
+        }
     }
     show_floors();
 }
@@ -176,7 +184,9 @@ static void open_rooms(void)
     s.room_count = rooms_on(s.buildings[s.building], s.floors[s.floor], s.rooms, MAX_ROOMS);
     s.room = 0;
     for (size_t i = 0; i < s.room_count; i++) {
-        if (s.rooms[i]->id == s.room_id) s.room = i;
+        if (s.rooms[i]->id == s.room_id) {
+            s.room = i;
+        }
     }
     show_rooms();
 }
@@ -219,47 +229,51 @@ static size_t step(size_t index, size_t count, int delta)
 static void handle(app_event_t event)
 {
     if (event == APP_EVENT_ADMIN_CARD) {
-        if (!in_menu()) open_buildings();
+        if (!in_menu()) {
+            open_buildings();
+        }
         return;
     }
     int delta = event == APP_EVENT_UP ? -1 : event == APP_EVENT_DOWN ? 1 : 0;
 
     switch (s.screen) {
-    case SCREEN_MAINTENANCE:
-        break;
-    case SCREEN_PLANNING:
-        if (event == APP_EVENT_SELECT) refresh_planning();  // refresh on demand
-        break;
-    case SCREEN_BUILDINGS:
-        if (delta) {
-            s.building = step(s.building, s.building_count, delta);
-            show_buildings();
-        } else if (event == APP_EVENT_SELECT && s.building_count) {
-            open_floors();
-        } else if (event == APP_EVENT_BACK) {
-            leave_menu();
-        }
-        break;
-    case SCREEN_FLOORS:
-        if (delta) {
-            s.floor = step(s.floor, s.floor_count, delta);
-            show_floors();
-        } else if (event == APP_EVENT_SELECT && s.floor_count) {
-            open_rooms();
-        } else if (event == APP_EVENT_BACK) {
-            show_buildings();
-        }
-        break;
-    case SCREEN_ROOMS:
-        if (delta) {
-            s.room = step(s.room, s.room_count, delta);
-            show_rooms();
-        } else if (event == APP_EVENT_SELECT && s.room_count) {
-            choose_room(s.rooms[s.room]);
-        } else if (event == APP_EVENT_BACK) {
-            show_floors();
-        }
-        break;
+        case SCREEN_MAINTENANCE:
+            break;
+        case SCREEN_PLANNING:
+            if (event == APP_EVENT_SELECT) {
+                refresh_planning();  // refresh on demand
+            }
+            break;
+        case SCREEN_BUILDINGS:
+            if (delta) {
+                s.building = step(s.building, s.building_count, delta);
+                show_buildings();
+            } else if (event == APP_EVENT_SELECT && s.building_count) {
+                open_floors();
+            } else if (event == APP_EVENT_BACK) {
+                leave_menu();
+            }
+            break;
+        case SCREEN_FLOORS:
+            if (delta) {
+                s.floor = step(s.floor, s.floor_count, delta);
+                show_floors();
+            } else if (event == APP_EVENT_SELECT && s.floor_count) {
+                open_rooms();
+            } else if (event == APP_EVENT_BACK) {
+                show_buildings();
+            }
+            break;
+        case SCREEN_ROOMS:
+            if (delta) {
+                s.room = step(s.room, s.room_count, delta);
+                show_rooms();
+            } else if (event == APP_EVENT_SELECT && s.room_count) {
+                choose_room(s.rooms[s.room]);
+            } else if (event == APP_EVENT_BACK) {
+                show_floors();
+            }
+            break;
     }
 }
 
@@ -288,7 +302,9 @@ void app_run(void)
     ui_init();  // claims SPI2 for the display
     wifi_start();
     buttons_start();
-    if (rfid_start() != ESP_OK) ESP_LOGE(TAG, "RC522 not found: the maintenance menu can't be opened");
+    if (rfid_start() != ESP_OK) {
+        ESP_LOGE(TAG, "RC522 not found: the maintenance menu can't be opened");
+    }
 
     s.room_id = settings_get_room();
     const room_t *room = room_by_id(s.room_id);
