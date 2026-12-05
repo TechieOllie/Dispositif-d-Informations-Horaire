@@ -3,6 +3,8 @@
   // ESP-IDF container. The ESP-IDF and clangd extensions are installed
   // *inside* the container by .devcontainer/devcontainer.json.
   "recommendations": ["ms-vscode-remote.remote-containers"],
-  // Its IntelliSense fights clangd over the same files.
-  "unwantedRecommendations": ["ms-vscode.cpptools"]
+  // cpptools: its IntelliSense fights clangd over the same files.
+  // cmake-tools: it configures and builds with its own CMake runs, beside
+  // idf.py's; CMake highlighting comes from twxs.cmake instead.
+  "unwantedRecommendations": ["ms-vscode.cpptools", "ms-vscode.cmake-tools"]
 }
