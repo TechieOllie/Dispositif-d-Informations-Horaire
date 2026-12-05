@@ -1,0 +1,29 @@
+# Espressif's C style (ESP-IDF style guide, docs/en/contribute/style-guide.rst
+# in ESP-IDF), applied by clangd ("Format Document", format on save) and by
+# clang-format. Run on a file: clang-format -i main/foo.c
+BasedOnStyle: LLVM
+IndentWidth: 4
+ContinuationIndentWidth: 4
+UseTab: Never
+ColumnLimit: 120
+# Braces on their own line for function definitions only.
+BreakBeforeBraces: Linux
+# Braces on every if/else/for/while, as ESP-IDF's astyle (--style=otbs) adds.
+InsertBraces: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+IndentCaseLabels: true
+PointerAlignment: Right
+SpaceBeforeParens: ControlStatements
+AlignEscapedNewlines: Left
+AlignConsecutiveMacros: AcrossComments
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 2
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+# Include order is meaningful with ESP-IDF headers (FreeRTOS.h first).
+SortIncludes: Never
+# Hand-aligned tables: wrap them in "// clang-format off" ... "// clang-format on".
