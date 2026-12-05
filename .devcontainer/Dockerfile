@@ -8,9 +8,10 @@ FROM espressif/idf:v5.5.2@sha256:05cbfc42ed2e987b8026722c15bf1d8523d3e4fd1b4ac04
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# sudo; udev: device names for the serial port detection.
+# sudo; udev: device names for the serial port detection; gh: GitHub CLI,
+# for pull requests from the terminal (`gh auth login` once, then `gh pr create`).
 RUN apt-get update \
- && apt-get install -y --no-install-recommends sudo udev \
+ && apt-get install -y --no-install-recommends sudo udev gh \
  && rm -rf /var/lib/apt/lists/*
 
 # clangd for IntelliSense, from Espressif's LLVM build (esp-clang): stock
