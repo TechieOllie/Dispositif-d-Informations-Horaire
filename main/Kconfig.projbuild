@@ -7,6 +7,8 @@ menu "Dispositif d'Informations Horaire"
         config DIH_WIFI_PASSWORD
             string "Wi-Fi password"
             default ""
+            help
+                Leave empty to connect to an open Wi-Fi network (no password).
         config DIH_TIMEZONE
             string "Time zone (POSIX TZ)"
             default "CET-1CEST,M3.5.0,M10.5.0/3"
