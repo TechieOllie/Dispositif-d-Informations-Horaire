@@ -20,5 +20,16 @@ menu "E-paper display (GDEW042T2)"
     config EPAPER_BUSY
         int "BUSY"
         default 33
+    config EPAPER_PWR_GPIO
+        int "Display VCC power control GPIO (-1 if always powered)"
+        default -1
+        help
+            Optional GPIO controlling the e-paper carrier board VCC (directly
+            or via a high-side P-MOSFET) to eliminate quiescent draw during
+            Deep-sleep.
+    config EPAPER_PWR_ACTIVE_LOW
+        bool "Power control GPIO is active-low (e.g. P-MOSFET)"
+        depends on EPAPER_PWR_GPIO >= 0
+        default n
 
 endmenu

@@ -9,6 +9,25 @@ menu "Dispositif d'Informations Horaire"
             default ""
             help
                 Leave empty to connect to an open Wi-Fi network (no password).
+        config DIH_WIFI_STATIC_IP
+            bool "Use static IP (skip DHCP for faster connect)"
+            default n
+        config DIH_WIFI_IP
+            string "Static IPv4 address"
+            depends on DIH_WIFI_STATIC_IP
+            default "192.168.1.50"
+        config DIH_WIFI_NETMASK
+            string "Static netmask"
+            depends on DIH_WIFI_STATIC_IP
+            default "255.255.255.0"
+        config DIH_WIFI_GATEWAY
+            string "Static gateway"
+            depends on DIH_WIFI_STATIC_IP
+            default "192.168.1.1"
+        config DIH_WIFI_DNS
+            string "Static DNS server"
+            depends on DIH_WIFI_STATIC_IP
+            default "192.168.1.1"
         config DIH_TIMEZONE
             string "Time zone (POSIX TZ)"
             default "CET-1CEST,M3.5.0,M10.5.0/3"

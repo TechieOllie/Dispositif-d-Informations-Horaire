@@ -6,6 +6,7 @@
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -78,14 +79,20 @@ static void command_bytes(uint8_t cmd, const uint8_t *data, size_t len)
 
 static void wait_busy(const char *what)
 {
-    // BUSY is low while the controller works.
+    // BUSY is low while the controller works; sleep in Light-sleep (~0.8 mA) until HIGH.
     int64_t start = esp_timer_get_time();
     while (gpio_get_level(CONFIG_EPAPER_BUSY) == 0) {
-        if (esp_timer_get_time() - start > BUSY_TIMEOUT_US) {
+        int64_t remaining = BUSY_TIMEOUT_US - (esp_timer_get_time() - start);
+        if (remaining <= 0) {
             ESP_LOGW(TAG, "%s: still busy after %d s", what, BUSY_TIMEOUT_US / 1000000);
             return;
         }
-        vTaskDelay(pdMS_TO_TICKS(10));
+        gpio_wakeup_enable(CONFIG_EPAPER_BUSY, GPIO_INTR_HIGH_LEVEL);
+        esp_sleep_enable_gpio_wakeup();
+        esp_sleep_enable_timer_wakeup((uint64_t)remaining);
+        esp_light_sleep_start();
+        gpio_wakeup_disable(CONFIG_EPAPER_BUSY);
+        esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
     }
 }
 
@@ -128,6 +135,33 @@ static void deep_sleep(void)
     command(0x02);        // power off
     wait_busy("power off");
     COMMAND(0x07, 0xA5);  // deep sleep; only a hardware reset wakes it
+}
+
+static const gpio_num_t s_hold_pins[] = {
+    CONFIG_EPAPER_MOSI,
+    CONFIG_EPAPER_CLK,
+    CONFIG_EPAPER_CS,
+    CONFIG_EPAPER_DC,
+    CONFIG_EPAPER_RST,
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    CONFIG_EPAPER_PWR_GPIO,
+#endif
+};
+
+void epaper_power_on(void)
+{
+    gpio_deep_sleep_hold_dis();
+    for (size_t i = 0; i < sizeof s_hold_pins / sizeof s_hold_pins[0]; i++) {
+        gpio_hold_dis(s_hold_pins[i]);
+    }
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    gpio_set_direction(CONFIG_EPAPER_PWR_GPIO, GPIO_MODE_OUTPUT);
+#if CONFIG_EPAPER_PWR_ACTIVE_LOW
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 0);
+#else
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 1);
+#endif
+#endif
 }
 
 esp_err_t epaper_init(void)
@@ -185,4 +219,43 @@ esp_err_t epaper_update(void)
     deep_sleep();
     ESP_LOGI(TAG, "refreshed in %lld ms", (esp_timer_get_time() - start) / 1000);
     return ESP_OK;
+}
+
+void epaper_power_off(void)
+{
+    if (s_spi) {
+        spi_bus_remove_device(s_spi);
+        spi_bus_free(EPAPER_HOST);
+        s_spi = NULL;
+    }
+    const gpio_config_t out = {
+        .pin_bit_mask = BIT64(CONFIG_EPAPER_MOSI) | BIT64(CONFIG_EPAPER_CLK) |
+                        BIT64(CONFIG_EPAPER_CS) | BIT64(CONFIG_EPAPER_DC) |
+                        BIT64(CONFIG_EPAPER_RST),
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    gpio_config(&out);
+    gpio_set_level(CONFIG_EPAPER_MOSI, 0);
+    gpio_set_level(CONFIG_EPAPER_CLK, 0);
+    gpio_set_level(CONFIG_EPAPER_CS, 0);
+    gpio_set_level(CONFIG_EPAPER_DC, 0);
+    gpio_set_level(CONFIG_EPAPER_RST, 0);
+
+    // Disable BUSY pull-up so it cannot back-power an unpowered panel.
+    gpio_pullup_dis(CONFIG_EPAPER_BUSY);
+    gpio_set_direction(CONFIG_EPAPER_BUSY, GPIO_MODE_INPUT);
+
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    gpio_set_direction(CONFIG_EPAPER_PWR_GPIO, GPIO_MODE_OUTPUT);
+#if CONFIG_EPAPER_PWR_ACTIVE_LOW
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 1);
+#else
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 0);
+#endif
+#endif
+
+    for (size_t i = 0; i < sizeof s_hold_pins / sizeof s_hold_pins[0]; i++) {
+        gpio_hold_en(s_hold_pins[i]);
+    }
+    gpio_deep_sleep_hold_en();
 }

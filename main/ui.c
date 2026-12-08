@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "epaper.h"
+#include "esp_attr.h"
 #include "esp_log.h"
 #include "gfx.h"
 #include "text.h"
@@ -19,18 +20,31 @@ static const char *TAG = "ui";
 #define LIST_ROW  26
 #define LIST_ROWS 9
 
-// What is on the panel now, to skip refreshes that wouldn't change anything.
-static uint8_t s_shown[EPAPER_BUFFER_SIZE];
-static bool s_shown_valid;
+// Hash of what is on the panel now, kept in RTC memory across Deep-sleep
+// so unchanged screens skip initializing SPI and refreshing the display.
+RTC_DATA_ATTR static uint64_t s_shown_hash;
+RTC_DATA_ATTR static bool s_shown_valid;
+
+static uint64_t hash_framebuffer(const uint8_t *fb, size_t len)
+{
+    uint64_t h = 14695981039346656037ULL;
+    for (size_t i = 0; i < len; i++) {
+        h ^= fb[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
 
 static void present(void)
 {
     const uint8_t *fb = epaper_framebuffer();
-    if (s_shown_valid && memcmp(fb, s_shown, sizeof s_shown) == 0) {
+    uint64_t hash = hash_framebuffer(fb, EPAPER_BUFFER_SIZE);
+    if (s_shown_valid && hash == s_shown_hash) {
         return;
     }
+    ESP_ERROR_CHECK(epaper_init());
     epaper_update();
-    memcpy(s_shown, fb, sizeof s_shown);
+    s_shown_hash = hash;
     s_shown_valid = true;
 }
 
@@ -50,7 +64,7 @@ static void centered_fit(int y, const char *text, int scale)
 
 void ui_init(void)
 {
-    ESP_ERROR_CHECK(epaper_init());
+    // SPI is initialized lazily in present() only when the display needs an update.
 }
 
 void ui_maintenance(void)

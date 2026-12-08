@@ -17,7 +17,14 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 # The e-paper refresh blocks the UI task for a few seconds
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
 
-CONFIG_LOG_DEFAULT_LEVEL_INFO=y
+CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+
+# Power management & ultra-low-power optimizations
+CONFIG_PM_ENABLE=y
+CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y
+# CONFIG_ESP_WIFI_NVS_ENABLED is not set
+CONFIG_FREERTOS_UNICORE=y
 
 # Debugging without a JTAG probe: on a crash, save a core dump to the
 # coredump partition, then reboot (a display in a corridor must recover).
