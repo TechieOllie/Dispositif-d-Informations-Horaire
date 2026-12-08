@@ -562,6 +562,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
 ## Remarques
 
 - **Le Wi-Fi de l’ESEO** est peut-être en WPA2-Entreprise. Ce firmware ne
-  gère que le WPA2-Personnel (SSID + mot de passe), comme l’ancien.
+  gère que les réseaux ouverts (sans mot de passe) et le WPA2-Personnel
+  (SSID + mot de passe).
 - **Le pilote d’écran** a été porté en C sans avoir été testé sur la carte :
   si l’écran reste blanc, chercher `epaper: ... still busy` dans le journal.
