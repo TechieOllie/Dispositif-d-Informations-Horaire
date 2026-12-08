@@ -19,9 +19,9 @@
     "board/esp32-wrover-kit-3.3v.cfg"
   ],
   "clangd.arguments": [
-    "--query-driver=/opt/esp/tools/**/xtensa-esp*-elf-*",
     "--background-index",
-    "--header-insertion=never"
+    "--query-driver=**",
+    "--compile-commands-dir=/workspaces/Dispositif-d-Informations-Horaire/build"
   ],
   "C_Cpp.intelliSenseEngine": "disabled",
   "files.associations": {
@@ -31,5 +31,6 @@
   "files.exclude": {
     "managed_components": true
   },
-  "idf.currentSetup": "/opt/esp/idf"
+  "idf.currentSetup": "/opt/esp/idf",
+  "clangd.path": "/opt/esp/tools/esp-clang/esp-19.1.2_20250312/esp-clang/bin/clangd"
 }
