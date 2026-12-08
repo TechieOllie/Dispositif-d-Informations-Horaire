@@ -40,6 +40,7 @@ static void present(void)
     const uint8_t *fb = epaper_framebuffer();
     uint64_t hash = hash_framebuffer(fb, EPAPER_BUFFER_SIZE);
     if (s_shown_valid && hash == s_shown_hash) {
+        ESP_LOGI(TAG, "screen unchanged, no refresh");
         return;
     }
     if (epaper_init() != ESP_OK || epaper_update() != ESP_OK) {

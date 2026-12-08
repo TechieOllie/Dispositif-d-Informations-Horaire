@@ -19,7 +19,7 @@ typedef struct {
     char room[64];                           // "Salle"
     course_t courses[PLANNING_MAX_COURSES];  // sorted by start
     size_t count;
-    int64_t server_time;  // "UnixTimeStamp", 0 if absent
+    int64_t server_time;  // Unix time from "Date", 0 if absent
 } planning_t;
 
 // GET the planning of a room. The API answers XML or JSON depending on the
@@ -27,7 +27,7 @@ typedef struct {
 // errors (logged), in which case `out` may be partly written.
 bool planning_fetch(int room_id, planning_t *out);
 
-// Parse the API's JSON: {"Salle", "UnixTimeStamp", "Code", "Erreur",
+// Parse the API's JSON: {"Salle", "Date", "UnixTimeStamp", "Code", "Erreur",
 // "LesCours": [{"Debut", "Fin", "Libelle", "Professeurs", ...}]}.
 bool planning_parse(const char *json, planning_t *out);
 

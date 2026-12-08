@@ -37,8 +37,32 @@ menu "Dispositif d'Informations Horaire"
             range 1 1440
             default 5
             help
-                How often the planning is fetched. The e-paper is only
-                redrawn when what it shows has changed.
+                How often the planning is fetched during class hours. The
+                e-paper is only redrawn when what it shows has changed.
+        config DIH_ACTIVE_START_HOUR
+            int "Class hours start (hour, local time)"
+            range 0 23
+            default 7
+        config DIH_ACTIVE_END_HOUR
+            int "Class hours end (hour, local time)"
+            range 1 24
+            default 20
+            help
+                Outside class hours (and on weekends, unless enabled below)
+                the module sleeps until the next class hours, waking early
+                only for a course in its planning and at least every
+                DIH_MAX_SLEEP_HOURS to resync the clock and planning.
+        config DIH_ACTIVE_WEEKENDS
+            bool "Saturdays and Sundays are class days"
+            default n
+        config DIH_MAX_SLEEP_HOURS
+            int "Longest sleep outside class hours (hours)"
+            range 1 72
+            default 4
+            help
+                The sleep timer drifts a little (RC oscillator), and the
+                planning may change: a wake at least this often keeps both
+                in check.
         config DIH_MENU_TIMEOUT_S
             int "Leave the maintenance menu after (seconds idle)"
             range 10 3600

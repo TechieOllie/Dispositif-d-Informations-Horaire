@@ -93,6 +93,41 @@ static void copy_datetime(const cJSON *object, const char *key, char out[20])
     }
 }
 
+// Days since 1970-01-01 of a proleptic Gregorian date (H. Hinnant's algorithm).
+static int64_t days_from_civil(int64_t y, int m, int d)
+{
+    y -= m <= 2;
+    int64_t era = (y >= 0 ? y : y - 399) / 400;
+    int64_t yoe = y - era * 400;
+    int64_t doy = (153 * (m + (m > 2 ? -3 : 9)) + 2) / 5 + d - 1;
+    int64_t doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + doe - 719468;
+}
+
+// "2026-12-08T16:52:27.5592352+01:00" -> Unix time, or 0 if it doesn't parse.
+static int64_t parse_iso8601(const char *s)
+{
+    int y, mo, d, h, mi, sec, n = 0;
+    if (sscanf(s, "%d-%d-%dT%d:%d:%d%n", &y, &mo, &d, &h, &mi, &sec, &n) != 6) {
+        return 0;
+    }
+    s += n;
+    if (*s == '.') {
+        s += 1 + strspn(s + 1, "0123456789");  // fractional seconds
+    }
+    int offset_s = 0;
+    if (*s == '+' || *s == '-') {
+        int oh, om;
+        if (sscanf(s + 1, "%d:%d", &oh, &om) != 2) {
+            return 0;
+        }
+        offset_s = (*s == '-' ? -1 : 1) * (oh * 3600 + om * 60);
+    } else if (*s != 'Z') {
+        return 0;  // no offset: can't tell which zone
+    }
+    return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + sec - offset_s;
+}
+
 static int cmp_start(const void *a, const void *b)
 {
     return strcmp(((const course_t *)a)->start, ((const course_t *)b)->start);
@@ -117,9 +152,14 @@ bool planning_parse(const char *json, planning_t *out)
 
     memset(out, 0, sizeof *out);
     copy_field(root, "Salle", out->room, sizeof out->room);
-    const cJSON *timestamp = cJSON_GetObjectItemCaseSensitive(root, "UnixTimeStamp");
-    if (cJSON_IsNumber(timestamp)) {
-        out->server_time = (int64_t)timestamp->valuedouble;
+    // "UnixTimeStamp" is the local time counted as if it were UTC (an hour
+    // ahead in winter, two in summer): use "Date", which has its offset.
+    const cJSON *date = cJSON_GetObjectItemCaseSensitive(root, "Date");
+    if (cJSON_IsString(date) && date->valuestring) {
+        out->server_time = parse_iso8601(date->valuestring);
+    }
+    if (out->server_time == 0) {
+        ESP_LOGW(TAG, "no usable \"Date\" in the response, clock not set");
     }
 
     const cJSON *item;

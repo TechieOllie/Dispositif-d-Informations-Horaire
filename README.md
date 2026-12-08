@@ -30,8 +30,11 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 
 - Affiche le **cours en cours** (ou *SALLE LIBRE* jusqu’au prochain) et le
   **cours suivant** de la salle, depuis l’API de planning de l’ESEO,
-  rafraîchis toutes les 5 min. L’écran n’est redessiné que si ce qu’il
-  affiche change.
+  rafraîchis toutes les 5 min pendant les heures de cours (7 h–20 h en
+  semaine, réglable). La nuit et le week-end, le module dort jusqu’aux
+  prochaines heures de cours (réveil plus tôt pour un cours prévu, et au
+  moins toutes les 4 h). L’écran n’est redessiné que si ce qu’il affiche
+  change.
 - La salle se choisit sur le module : on passe un **badge administrateur**,
   puis on choisit bâtiment → étage → salle avec les boutons. Le choix est
   enregistré en flash et survit aux coupures de courant.
@@ -492,14 +495,16 @@ reçoit du XML (`<EventList>`), le firmware envoie
 
 ```json
 {"Salle": "D002 - JEANNETEAU (350)", "Code": "OK", "Erreur": "",
- "UnixTimeStamp": 1796204898,
+ "Date": "2026-12-02T08:08:18.123+01:00", "UnixTimeStamp": 1796204898,
  "LesCours": [{"Debut": "2026-12-02T08:00:00", "Fin": "2026-12-02T09:00:00",
                "Libelle": "Web - Cours magistral Groupe 2",
                "Professeurs": "BELLIARD Claire", "Groupes": "E3e-Angers B",
                "CodeType": "COU"}]}
 ```
 
-Le module règle son horloge sur `UnixTimeStamp` : pas besoin de NTP.
+Le module règle son horloge sur `Date` : pas besoin de NTP. `UnixTimeStamp`
+est faux : c’est l’heure locale comptée comme si c’était l’UTC (1 h d’avance
+en hiver, 2 h en été).
 
 ## Projet d’origine : AgenDynamics
 
