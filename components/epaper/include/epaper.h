@@ -21,7 +21,7 @@ esp_err_t epaper_init(void);
 // 1 bit per pixel, rows of 50 bytes, MSB = leftmost pixel, 1 = white.
 uint8_t *epaper_framebuffer(void);
 
-// Full refresh from the framebuffer (~4 s, using Light-sleep on BUSY), then deep sleep.
+// Full refresh from the framebuffer (~2 s, blocking), then deep sleep.
 esp_err_t epaper_update(void);
 
 // Deinit SPI, drive all lines LOW, cut VCC, and hold pins for Deep-sleep.

@@ -4,8 +4,8 @@
 #include <string.h>
 
 #include "epaper.h"
-#include "esp_attr.h"
 #include "esp_log.h"
+#include "nvs.h"
 #include "gfx.h"
 #include "text.h"
 
@@ -20,10 +20,35 @@ static const char *TAG = "ui";
 #define LIST_ROW  26
 #define LIST_ROWS 9
 
-// Hash of what is on the panel now, kept in RTC memory across Deep-sleep
-// so unchanged screens skip initializing SPI and refreshing the display.
-RTC_DATA_ATTR static uint64_t s_shown_hash;
-RTC_DATA_ATTR static bool s_shown_valid;
+// Hash of what is on the panel now. The panel keeps its image without power,
+// so the hash is kept in NVS: an unchanged screen is left alone after a
+// Deep-sleep wake, a reset or a power cut alike. Written only on a refresh.
+#define NVS_NAMESPACE "dih"
+#define NVS_KEY_SHOWN "shown_hash"
+
+static bool shown_hash_get(uint64_t *hash)
+{
+    nvs_handle_t nvs;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return false;
+    }
+    bool ok = nvs_get_u64(nvs, NVS_KEY_SHOWN, hash) == ESP_OK;
+    nvs_close(nvs);
+    return ok;
+}
+
+static void shown_hash_set(uint64_t hash, bool valid)
+{
+    nvs_handle_t nvs;
+    if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
+        return;
+    }
+    esp_err_t err = valid ? nvs_set_u64(nvs, NVS_KEY_SHOWN, hash) : nvs_erase_key(nvs, NVS_KEY_SHOWN);
+    if (err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND) {
+        nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+}
 
 static uint64_t hash_framebuffer(const uint8_t *fb, size_t len)
 {
@@ -39,17 +64,17 @@ static void present(void)
 {
     const uint8_t *fb = epaper_framebuffer();
     uint64_t hash = hash_framebuffer(fb, EPAPER_BUFFER_SIZE);
-    if (s_shown_valid && hash == s_shown_hash) {
+    uint64_t shown;
+    if (shown_hash_get(&shown) && hash == shown) {
         ESP_LOGI(TAG, "screen unchanged, no refresh");
         return;
     }
     if (epaper_init() != ESP_OK || epaper_update() != ESP_OK) {
         ESP_LOGE(TAG, "display update failed");
-        s_shown_valid = false;  // try again next wake
+        shown_hash_set(0, false);  // try again next wake
         return;
     }
-    s_shown_hash = hash;
-    s_shown_valid = true;
+    shown_hash_set(hash, true);
 }
 
 static void text_fit(int x, int y, const char *text, int scale, size_t cols, gfx_color_t color)

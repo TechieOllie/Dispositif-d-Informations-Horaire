@@ -6,7 +6,6 @@
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_log.h"
-#include "esp_sleep.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -79,20 +78,16 @@ static void command_bytes(uint8_t cmd, const uint8_t *data, size_t len)
 
 static void wait_busy(const char *what)
 {
-    // BUSY is low while the controller works; sleep in Light-sleep (~0.8 mA) until HIGH.
+    // BUSY is low while the controller works. Plain polling: Light-sleep here
+    // corrupted the SPI transfers that follow (faint, shifted images), and the
+    // panel refreshes too rarely now for it to save anything worthwhile.
     int64_t start = esp_timer_get_time();
     while (gpio_get_level(CONFIG_EPAPER_BUSY) == 0) {
-        int64_t remaining = BUSY_TIMEOUT_US - (esp_timer_get_time() - start);
-        if (remaining <= 0) {
+        if (esp_timer_get_time() - start > BUSY_TIMEOUT_US) {
             ESP_LOGW(TAG, "%s: still busy after %d s", what, BUSY_TIMEOUT_US / 1000000);
             return;
         }
-        gpio_wakeup_enable(CONFIG_EPAPER_BUSY, GPIO_INTR_HIGH_LEVEL);
-        esp_sleep_enable_gpio_wakeup();
-        esp_sleep_enable_timer_wakeup((uint64_t)remaining);
-        esp_light_sleep_start();
-        gpio_wakeup_disable(CONFIG_EPAPER_BUSY);
-        esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
+        vTaskDelay(pdMS_TO_TICKS(10));
     }
 }
 
@@ -212,12 +207,16 @@ uint8_t *epaper_framebuffer(void)
 esp_err_t epaper_update(void)
 {
     int64_t start = esp_timer_get_time();
+    // Hold the bus (and with it the APB clock lock under power management) for
+    // the whole update, so the SPI clock can't change between transfers.
+    ESP_RETURN_ON_ERROR(spi_device_acquire_bus(s_spi, portMAX_DELAY), TAG, "spi acquire");
     wake_up();
     command(0x13);  // new image
     send(s_framebuffer, sizeof s_framebuffer, false);
     command(0x12);  // refresh
     wait_busy("refresh");
     deep_sleep();
+    spi_device_release_bus(s_spi);
     ESP_LOGI(TAG, "refreshed in %lld ms", (esp_timer_get_time() - start) / 1000);
     return ESP_OK;
 }
