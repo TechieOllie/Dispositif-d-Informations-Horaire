@@ -35,18 +35,21 @@ menu "Dispositif d'Informations Horaire"
         config DIH_REFRESH_MINUTES
             int "Refresh interval (minutes)"
             range 1 1440
-            default 5
+            default 30
             help
-                How often the planning is fetched during class hours. The
-                e-paper is only redrawn when what it shows has changed.
+                How often the planning is fetched during class hours, to
+                pick up changes to it. The module also wakes just after each
+                course starts or ends, so the screen follows the courses
+                whatever this interval. The e-paper is only redrawn when what
+                it shows has changed.
         config DIH_ACTIVE_START_HOUR
             int "Class hours start (hour, local time)"
             range 0 23
-            default 7
+            default 8
         config DIH_ACTIVE_END_HOUR
             int "Class hours end (hour, local time)"
             range 1 24
-            default 20
+            default 18
             help
                 Outside class hours (and on weekends, unless enabled below)
                 the module sleeps until the next class hours, waking early

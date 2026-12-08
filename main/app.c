@@ -102,8 +102,8 @@ static time_t parse_local(const char *s)
 }
 
 // During class hours: the usual interval. Outside: until the next class hours,
-// or sooner if a course in the planning starts/ends before then, capped so the
-// clock and planning are resynced now and then.
+// capped so the clock and planning are resynced now and then. Either way, wake
+// just after a course in the planning starts or ends, so the screen follows.
 static uint64_t sleep_seconds(void)
 {
     int64_t normal = s_have_planning ? REFRESH_S : RETRY_S;
@@ -113,11 +113,7 @@ static uint64_t sleep_seconds(void)
     }
     struct tm t;
     localtime_r(&now, &t);
-    if (in_class_hours(&t)) {
-        return normal;
-    }
-
-    time_t wake = next_class_hours_start(now);
+    time_t wake = in_class_hours(&t) ? now + normal : next_class_hours_start(now);
     if (s_have_planning) {
         for (size_t i = 0; i < s_planning.count; i++) {
             const time_t bounds[] = {parse_local(s_planning.courses[i].start),
