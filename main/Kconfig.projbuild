@@ -37,11 +37,10 @@ menu "Dispositif d'Informations Horaire"
             range 1 1440
             default 30
             help
-                How often the planning is fetched during class hours, to
-                pick up changes to it. The module also wakes just after each
-                course starts or ends, so the screen follows the courses
-                whatever this interval. The e-paper is only redrawn when what
-                it shows has changed.
+                How often the planning is fetched and the screen updated
+                during class hours: a course that starts or ends shows up to
+                this late. The e-paper is only redrawn when what it shows has
+                changed.
         config DIH_ACTIVE_START_HOUR
             int "Class hours start (hour, local time)"
             range 0 23
@@ -52,9 +51,8 @@ menu "Dispositif d'Informations Horaire"
             default 18
             help
                 Outside class hours (and on weekends, unless enabled below)
-                the module sleeps until the next class hours, waking early
-                only for a course in its planning and at least every
-                DIH_MAX_SLEEP_HOURS to resync the clock and planning.
+                the module sleeps until the next class hours, waking at least
+                every DIH_MAX_SLEEP_HOURS to resync the clock and planning.
         config DIH_ACTIVE_WEEKENDS
             bool "Saturdays and Sundays are class days"
             default n

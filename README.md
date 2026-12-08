@@ -31,10 +31,9 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 - Affiche le **cours en cours** (ou *SALLE LIBRE* jusqu’au prochain) et le
   **cours suivant** de la salle, depuis l’API de planning de l’ESEO,
   rechargés toutes les 30 min pendant les heures de cours (8 h–18 h en
-  semaine, réglable), et juste après le début et la fin de chaque cours. La
-  nuit et le week-end, le module dort jusqu’aux prochaines heures de cours
-  (réveil plus tôt pour un cours prévu, et au moins toutes les 4 h). L’écran
-  n’est redessiné que si ce qu’il affiche change.
+  semaine, réglable). La nuit et le week-end, le module dort jusqu’aux
+  prochaines heures de cours (réveil au moins toutes les 4 h). L’écran n’est
+  redessiné que si ce qu’il affiche change.
 - La salle se choisit sur le module : on passe un **badge administrateur**,
   puis on choisit bâtiment → étage → salle avec les boutons. Le choix est
   enregistré en flash et survit aux coupures de courant.
@@ -550,7 +549,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
   entrée de l’API était toujours affichée comme cours actuel.
 - **La liste des salles est filtrée** par bâtiment et étage ; avant, elle
   faisait défiler les 85 salles.
-- **Rafraîchissement toutes les 30 min et à chaque début/fin de cours** ; avant, toutes les 5 h
+- **Rafraîchissement toutes les 30 min** ; avant, toutes les 5 h
   (`pdMS_TO_TICKS(18000000)` à 100 Hz, alors que le commentaire disait 30 s).
 - **Des champs manquants dans le JSON** ne font plus planter le module.
 - **Le Wi-Fi se reconnecte** tout seul après une coupure.

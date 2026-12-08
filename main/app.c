@@ -23,7 +23,6 @@ static const char *TAG = "app";
 #define RETRY_S           60ULL  // while there is nothing to show yet
 #define MAX_SLEEP_S       (CONFIG_DIH_MAX_SLEEP_HOURS * 3600LL)
 #define MIN_SLEEP_S       30LL
-#define BOUNDARY_MARGIN_S 30LL  // wake just after a course starts/ends, despite timer drift
 #define CLOCK_VALID_AFTER 1704067200  // 2024-01-01, as in timekeeping.c
 #define BOOT_WIFI_WAIT_MS 15000
 
@@ -89,21 +88,8 @@ static time_t next_class_hours_start(time_t now)
     return now + MAX_SLEEP_S;
 }
 
-// "YYYY-MM-DD HH:MM:SS" (local time), or -1.
-static time_t parse_local(const char *s)
-{
-    struct tm t = {.tm_isdst = -1};
-    if (sscanf(s, "%d-%d-%d %d:%d:%d", &t.tm_year, &t.tm_mon, &t.tm_mday, &t.tm_hour, &t.tm_min, &t.tm_sec) != 6) {
-        return -1;
-    }
-    t.tm_year -= 1900;
-    t.tm_mon -= 1;
-    return mktime(&t);
-}
-
 // During class hours: the usual interval. Outside: until the next class hours,
-// capped so the clock and planning are resynced now and then. Either way, wake
-// just after a course in the planning starts or ends, so the screen follows.
+// capped so the clock and planning are resynced now and then.
 static uint64_t sleep_seconds(void)
 {
     int64_t normal = s_have_planning ? REFRESH_S : RETRY_S;
@@ -113,19 +99,10 @@ static uint64_t sleep_seconds(void)
     }
     struct tm t;
     localtime_r(&now, &t);
-    time_t wake = in_class_hours(&t) ? now + normal : next_class_hours_start(now);
-    if (s_have_planning) {
-        for (size_t i = 0; i < s_planning.count; i++) {
-            const time_t bounds[] = {parse_local(s_planning.courses[i].start),
-                                     parse_local(s_planning.courses[i].end)};
-            for (size_t j = 0; j < 2; j++) {
-                time_t at = bounds[j] + BOUNDARY_MARGIN_S;
-                if (bounds[j] > 0 && at > now && at < wake) {
-                    wake = at;
-                }
-            }
-        }
+    if (in_class_hours(&t)) {
+        return normal;
     }
+    time_t wake = next_class_hours_start(now);
     int64_t seconds = (int64_t)(wake - now);
     if (seconds > MAX_SLEEP_S) {
         seconds = MAX_SLEEP_S;
