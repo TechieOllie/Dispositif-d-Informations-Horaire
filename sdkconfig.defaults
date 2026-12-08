@@ -18,6 +18,8 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
 
 CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+# Coloured log levels in the monitor (off by default since ESP-IDF 5.5)
+CONFIG_LOG_COLORS=y
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 
 # Power management & ultra-low-power optimizations
