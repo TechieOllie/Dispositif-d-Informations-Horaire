@@ -199,7 +199,8 @@ esp_err_t epaper_init(void)
     };
     ESP_RETURN_ON_ERROR(spi_bus_add_device(EPAPER_HOST, &dev, &s_spi), TAG, "spi device");
 
-    memset(s_framebuffer, 0xFF, sizeof s_framebuffer);
+    // No framebuffer clear here: the UI draws first and only then initializes the
+    // display (lazily, when the picture changed), so clearing would blank it.
     return ESP_OK;
 }
 
@@ -237,9 +238,17 @@ void epaper_power_off(void)
     gpio_config(&out);
     gpio_set_level(CONFIG_EPAPER_MOSI, 0);
     gpio_set_level(CONFIG_EPAPER_CLK, 0);
-    gpio_set_level(CONFIG_EPAPER_CS, 0);
     gpio_set_level(CONFIG_EPAPER_DC, 0);
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    // VCC is cut below: every line LOW so nothing back-powers the panel.
+    gpio_set_level(CONFIG_EPAPER_CS, 0);
     gpio_set_level(CONFIG_EPAPER_RST, 0);
+#else
+    // Panel stays powered: keep CS deselected and RST released, so the controller
+    // stays in its own deep sleep and no current flows through board pull-ups.
+    gpio_set_level(CONFIG_EPAPER_CS, 1);
+    gpio_set_level(CONFIG_EPAPER_RST, 1);
+#endif
 
     // Disable BUSY pull-up so it cannot back-power an unpowered panel.
     gpio_pullup_dis(CONFIG_EPAPER_BUSY);

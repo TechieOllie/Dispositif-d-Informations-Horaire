@@ -42,8 +42,11 @@ static void present(void)
     if (s_shown_valid && hash == s_shown_hash) {
         return;
     }
-    ESP_ERROR_CHECK(epaper_init());
-    epaper_update();
+    if (epaper_init() != ESP_OK || epaper_update() != ESP_OK) {
+        ESP_LOGE(TAG, "display update failed");
+        s_shown_valid = false;  // try again next wake
+        return;
+    }
     s_shown_hash = hash;
     s_shown_valid = true;
 }

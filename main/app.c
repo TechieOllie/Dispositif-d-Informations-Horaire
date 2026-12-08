@@ -34,12 +34,12 @@ void app_post(app_event_t event)
     (void)event;
 }
 
-static void show_planning(int room_id, bool offline)
+static void show_planning(int room_id, bool connected, bool offline)
 {
     const room_t *room = room_by_id(room_id);
     const char *name = room ? room->name : "Salle";
     if (!s_have_planning) {
-        ui_message(name, offline ? "Pas de connexion Wi-Fi" : "Planning indisponible, nouvel essai bientot");
+        ui_message(name, connected ? "Planning indisponible, nouvel essai bientot" : "Pas de connexion Wi-Fi");
         return;
     }
     char now[20];
@@ -82,7 +82,7 @@ void app_run(void)
     wifi_stop();
 
     // 4. Render & refresh display (Light-sleep on BUSY) only if content changed.
-    show_planning(room_id, offline);
+    show_planning(room_id, connected, offline);
 
     // 5. Cut display power, hold all pins LOW to prevent leakage, and Deep-sleep.
     epaper_power_off();

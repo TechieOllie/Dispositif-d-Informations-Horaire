@@ -13,6 +13,9 @@
 
 static const char *TAG = "wifi";
 
+// Every module sits on the school's open "IoT" network.
+#define WIFI_SSID "IoT"
+
 #define CONNECTED_BIT  BIT0
 #define RETRY_DELAY_US (5 * 1000 * 1000)
 
@@ -41,7 +44,7 @@ static void log_visible_networks(void)
     if (esp_wifi_scan_get_ap_records(&count, aps) != ESP_OK) {
         return;
     }
-    ESP_LOGW(TAG, "\"%s\" not found; %u visible network(s):", CONFIG_DIH_WIFI_SSID, count);
+    ESP_LOGW(TAG, "\"%s\" not found; %u visible network(s):", WIFI_SSID, count);
     for (int i = 0; i < count; i++) {
         ESP_LOGW(TAG, "  \"%s\" ch %d, %d dBm, %s", (const char *)aps[i].ssid, aps[i].primary,
                  aps[i].rssi, aps[i].authmode == WIFI_AUTH_OPEN ? "open" : "secured");
@@ -57,14 +60,8 @@ static void retry(void *arg)
 static void build_sta_config(wifi_config_t *config, bool use_cache)
 {
     memset(config, 0, sizeof *config);
-    strlcpy((char *)config->sta.ssid, CONFIG_DIH_WIFI_SSID, sizeof config->sta.ssid);
-    if (CONFIG_DIH_WIFI_PASSWORD[0] != '\0') {
-        strlcpy((char *)config->sta.password, CONFIG_DIH_WIFI_PASSWORD, sizeof config->sta.password);
-        config->sta.threshold.authmode = WIFI_AUTH_WPA2_PSK;
-    } else {
-        config->sta.threshold.authmode = WIFI_AUTH_OPEN;
-    }
-    config->sta.listen_interval = 10;
+    strlcpy((char *)config->sta.ssid, WIFI_SSID, sizeof config->sta.ssid);
+    config->sta.threshold.authmode = WIFI_AUTH_OPEN;  // no password
     if (use_cache && s_has_cached_ap) {
         config->sta.bssid_set = true;
         memcpy(config->sta.bssid, s_cached_bssid, sizeof config->sta.bssid);
@@ -76,9 +73,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     (void)arg;
     if (base == WIFI_EVENT && id == WIFI_EVENT_STA_START) {
-        ESP_LOGI(TAG, "connecting to \"%s\" (%s%s)", CONFIG_DIH_WIFI_SSID,
-                 CONFIG_DIH_WIFI_PASSWORD[0] != '\0' ? "secured" : "open",
-                 s_used_cached_ap ? ", cached AP" : "");
+        ESP_LOGI(TAG, "connecting to \"%s\"%s", WIFI_SSID, s_used_cached_ap ? " (cached AP)" : "");
         esp_wifi_connect();
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t *event = data;
@@ -114,6 +109,7 @@ static void on_event(void *arg, esp_event_base_t base, int32_t id, void *data)
             s_has_cached_ap = true;
         }
         s_scanned = false;
+        s_used_cached_ap = false;  // this attempt worked; later drops keep the cache
         xEventGroupSetBits(s_events, CONNECTED_BIT);
     }
 }
@@ -137,11 +133,6 @@ static void apply_static_ip(esp_netif_t *netif)
 void wifi_start(void)
 {
     s_events = xEventGroupCreate();
-    if (strlen(CONFIG_DIH_WIFI_SSID) == 0) {
-        ESP_LOGE(TAG, "no SSID configured: see sdkconfig.defaults.local.example");
-        return;
-    }
-
     s_stopping = false;
     ESP_ERROR_CHECK(esp_netif_init());
     esp_netif_t *netif = esp_netif_create_default_wifi_sta();
@@ -164,7 +155,9 @@ void wifi_start(void)
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
     ESP_ERROR_CHECK(esp_wifi_start());
-    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_MAX_MODEM));
+    // Short burst then esp_wifi_stop(): finishing fast beats modem sleep, which
+    // would delay every HTTP round trip and keep the radio on longer.
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 }
 
 void wifi_stop(void)

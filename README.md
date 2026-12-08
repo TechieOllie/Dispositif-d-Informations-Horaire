@@ -122,16 +122,11 @@ Rebuild Container*.
 
 ### 4. Configurer le module
 
-```bash
-cp sdkconfig.defaults.local.example sdkconfig.defaults.local
-```
+Rien à renseigner pour le Wi-Fi : le module se connecte toujours au réseau
+ouvert `IoT` (fixé dans `main/wifi.c`).
 
-Y renseigner le réseau Wi-Fi et les UID des badges administrateur. Ce fichier
-est ignoré par git : les mots de passe ne finissent pas dans le dépôt.
-
-Les fichiers `sdkconfig.defaults*` ne sont lus qu’à la création de
-`sdkconfig` : après les avoir modifiés, lancer `idf.py fullclean` (ou
-supprimer `sdkconfig`).
+`sdkconfig.defaults` n’est lu qu’à la création de `sdkconfig` : après l’avoir
+modifié, lancer `idf.py fullclean` (ou supprimer `sdkconfig`).
 
 ### 5. Compiler et flasher
 
@@ -411,9 +406,8 @@ git commit -m "Afficher « salle libre » entre deux cours"
 
 Des commits petits et un message qui dit *ce que* fait le changement. On
 compile (`idf.py build`) avant de committer. `sdkconfig`,
-`sdkconfig.defaults.local`, `build/` et les dumps de flash sont ignorés par
-git : ils ne doivent jamais être ajoutés à la main (ils peuvent contenir des
-mots de passe Wi-Fi).
+`build/` et les dumps de flash sont ignorés par git : ils ne doivent jamais
+être ajoutés à la main (les dumps contiennent un mot de passe Wi-Fi).
 
 ### 4. Rester à jour avec `main`
 
@@ -561,8 +555,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
 
 ## Remarques
 
-- **Le Wi-Fi de l’ESEO** est peut-être en WPA2-Entreprise. Ce firmware ne
-  gère que les réseaux ouverts (sans mot de passe) et le WPA2-Personnel
-  (SSID + mot de passe).
+- **Le Wi-Fi** est toujours le réseau ouvert `IoT` de l’ESEO (sans mot de
+  passe), fixé dans `main/wifi.c`.
 - **Le pilote d’écran** a été porté en C sans avoir été testé sur la carte :
   si l’écran reste blanc, chercher `epaper: ... still busy` dans le journal.

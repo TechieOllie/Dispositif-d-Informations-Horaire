@@ -1,14 +1,6 @@
 menu "Dispositif d'Informations Horaire"
 
     menu "Network"
-        config DIH_WIFI_SSID
-            string "Wi-Fi SSID"
-            default ""
-        config DIH_WIFI_PASSWORD
-            string "Wi-Fi password"
-            default ""
-            help
-                Leave empty to connect to an open Wi-Fi network (no password).
         config DIH_WIFI_STATIC_IP
             bool "Use static IP (skip DHCP for faster connect)"
             default n
