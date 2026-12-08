@@ -160,7 +160,7 @@ void app_run(void)
     bool connected = wifi_wait_connected(pdMS_TO_TICKS(BOOT_WIFI_WAIT_MS));
     bool offline = false;
     if (connected && planning_fetch(room_id, &s_fetched)) {
-        timekeeping_set_unix(s_fetched.server_time);
+        timekeeping_sync(s_fetched.server_time_us);
         s_planning = s_fetched;
         s_have_planning = true;
         char now[20];
@@ -181,6 +181,6 @@ void app_run(void)
     epaper_power_off();
     uint64_t sleep_s = sleep_seconds();
     ESP_LOGI(TAG, "sleeping %llu s", sleep_s);
-    esp_sleep_enable_timer_wakeup(sleep_s * 1000000ULL);
+    esp_sleep_enable_timer_wakeup(timekeeping_sleep_us(sleep_s * 1000000ULL));
     esp_deep_sleep_start();
 }

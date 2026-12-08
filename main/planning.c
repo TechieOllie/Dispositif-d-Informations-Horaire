@@ -104,7 +104,7 @@ static int64_t days_from_civil(int64_t y, int m, int d)
     return era * 146097 + doe - 719468;
 }
 
-// "2026-12-08T16:52:27.5592352+01:00" -> Unix time, or 0 if it doesn't parse.
+// "2026-12-08T16:52:27.5592352+01:00" -> Unix time in µs, or 0 if it doesn't parse.
 static int64_t parse_iso8601(const char *s)
 {
     int y, mo, d, h, mi, sec, n = 0;
@@ -112,8 +112,12 @@ static int64_t parse_iso8601(const char *s)
         return 0;
     }
     s += n;
+    int64_t us = 0;
     if (*s == '.') {
-        s += 1 + strspn(s + 1, "0123456789");  // fractional seconds
+        s++;
+        for (int64_t scale = 100000; *s >= '0' && *s <= '9'; s++, scale /= 10) {
+            us += (*s - '0') * scale;  // digits past the 6th add 0
+        }
     }
     int offset_s = 0;
     if (*s == '+' || *s == '-') {
@@ -125,7 +129,7 @@ static int64_t parse_iso8601(const char *s)
     } else if (*s != 'Z') {
         return 0;  // no offset: can't tell which zone
     }
-    return days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + sec - offset_s;
+    return (days_from_civil(y, mo, d) * 86400 + h * 3600 + mi * 60 + sec - offset_s) * 1000000 + us;
 }
 
 static int cmp_start(const void *a, const void *b)
@@ -156,9 +160,9 @@ bool planning_parse(const char *json, planning_t *out)
     // ahead in winter, two in summer): use "Date", which has its offset.
     const cJSON *date = cJSON_GetObjectItemCaseSensitive(root, "Date");
     if (cJSON_IsString(date) && date->valuestring) {
-        out->server_time = parse_iso8601(date->valuestring);
+        out->server_time_us = parse_iso8601(date->valuestring);
     }
-    if (out->server_time == 0) {
+    if (out->server_time_us == 0) {
         ESP_LOGW(TAG, "no usable \"Date\" in the response, clock not set");
     }
 

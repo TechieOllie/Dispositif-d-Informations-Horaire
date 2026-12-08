@@ -19,7 +19,7 @@ typedef struct {
     char room[64];                           // "Salle"
     course_t courses[PLANNING_MAX_COURSES];  // sorted by start
     size_t count;
-    int64_t server_time;  // Unix time from "Date", 0 if absent
+    int64_t server_time_us;  // Unix time in µs from "Date", 0 if absent
 } planning_t;
 
 // GET the planning of a room. The API answers XML or JSON depending on the

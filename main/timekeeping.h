@@ -6,7 +6,15 @@
 // Wall clock in local time. It is set from the planning API's own
 // timestamp, so no NTP access is needed on the school network.
 void timekeeping_init(void);
-void timekeeping_set_unix(int64_t unix_seconds);
+
+// Sets the clock to the server's time (microseconds since the epoch). The
+// clock ran on the Deep-sleep timer since the last sync, so how far off it
+// was measures that timer's drift, which timekeeping_sleep_us() corrects.
+void timekeeping_sync(int64_t unix_us);
+
+// What to ask the Deep-sleep timer for so that `real_us` actually elapse,
+// given the measured drift. Call once, right before esp_deep_sleep_start().
+uint64_t timekeeping_sleep_us(uint64_t real_us);
 
 // "YYYY-MM-DD HH:MM:SS" in local time; false while the clock isn't set.
 bool timekeeping_now(char out[20]);
