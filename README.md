@@ -267,10 +267,17 @@ L’ESP32-S3 a deux ports série, et le journal (`ESP_LOGI`…) sort sur les deu
 
 - **RX et TX se croisent** : le RX de l’adaptateur va sur le TX de l’ESP32-S3.
   Câblés RX→RX / TX→TX, on ne reçoit rien du tout.
-- Logique **3,3 V** : mettre le cavalier 5V/3V3 de l’adaptateur sur 3V3, et
-  ne pas relier son VCC (la carte est alimentée par son USB).
-- Sans fils EN/IO0, l’adaptateur ne peut ni redémarrer ni flasher la carte :
-  on flashe par l’USB intégré.
+- Logique **3,3 V** : mettre le cavalier 5V/3V3 de l’adaptateur sur 3V3 :
+  les GPIO 43/44 ne supportent pas 5 V.
+- **Alimentation** : si la carte a son câble USB branché, ne relier **ni VCC
+  ni 5V** de l’adaptateur, seulement RX, TX et GND. Pour alimenter la carte par
+  l’adaptateur seul, relier son **5V** à la broche **5V** de la carte (son
+  régulateur fait le 3,3 V). Jamais son **VCC** ni son 3V3 : c’est le
+  petit régulateur interne du CH340/CH341 (quelques dizaines de mA), et la
+  carte redémarre dès que le Wi-Fi émet (pics de 300 à 500 mA). Jamais non
+  plus le 5V de l’adaptateur **et** le câble USB de la carte en même temps.
+- Sans fils EN/IO0, l’adaptateur ne redémarre pas la carte tout seul : pour
+  flasher par lui, voir [plus bas](#flasher-par-ladaptateur).
 
 Pour lire le journal avec [tio](https://github.com/tio/tio) (`Ctrl+T` `Q`
 pour quitter), puis appuyer sur **RST** :
@@ -281,6 +288,38 @@ tio -b 115200 /dev/serial/by-id/usb-1a86_USB2.0-Serial-if00-port0   # CH340
 
 Le chemin `/dev/serial/by-id/…` reste le même quel que soit l’ordre de
 branchement ; `ls /dev/serial/by-id/` donne celui de votre adaptateur.
+`idf.py -p /dev/ttyUSB0 monitor` marche aussi, avec les fichier:ligne des
+plantages.
+
+### Flasher par l’adaptateur
+
+L’USB intégré reste le plus simple (la carte se redémarre toute seule). Sans
+lui, par exemple quand l’adaptateur alimente la carte :
+
+1. **Fermer `tio`** ou le moniteur : un seul programme à la fois sur le port.
+2. **Mode téléchargement** : maintenir **BOOT**, appuyer puis relâcher
+   **RST**, relâcher **BOOT**. La carte attend alors d’être flashée, et ne
+   s’endort pas.
+3. **Flasher** :
+
+   ```bash
+   idf.py -p /dev/ttyUSB0 flash
+   ```
+
+   ou, directement avec esptool :
+
+   ```bash
+   cd build
+   python -m esptool --chip esp32s3 -p /dev/ttyUSB0 -b 460800 \
+     --before no_reset --after no_reset write_flash @flash_args
+   ```
+
+   (`-b 115200` en cas d’erreurs de transfert.)
+4. **Appuyer sur RST** pour lancer le programme, puis rouvrir le moniteur.
+
+*No serial data received* : la carte n’est pas en mode téléchargement
+(refaire l’étape 2), le port est encore ouvert ailleurs, ou le TX de
+l’adaptateur n’est pas sur la GPIO 44.
 
 ### Moniteurs
 
