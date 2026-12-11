@@ -1,6 +1,8 @@
-CONFIG_IDF_TARGET="esp32"
+CONFIG_IDF_TARGET="esp32s3"
 
-# ESP32-WROOM-32D: 4 MB flash
+# ESP32-S3-WROOM-1: 4, 8 or 16 MB flash depending on the variant (N4/N8/N16).
+# The 4 MB layout fits all of them; PSRAM (R2/R8) is left off: unused, and
+# it would add to the active current.
 CONFIG_ESPTOOLPY_FLASHSIZE_4MB=y
 
 # Same layout as the original firmware, but at the standard 0x8000 offset
@@ -25,6 +27,11 @@ CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
 # Power management & ultra-low-power optimizations
 CONFIG_PM_ENABLE=y
 CONFIG_ESP_DEFAULT_CPU_FREQ_MHZ_80=y
+# Logs on UART0 (GPIO 43/44, the USB-UART bridge of a DevKitC-1) and on the
+# built-in USB-Serial/JTAG (GPIO 19/20, the "USB" port): either port works for
+# flash and monitor, and the USB one also does JTAG debugging.
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_SECONDARY_USB_SERIAL_JTAG=y
 # CONFIG_ESP_WIFI_NVS_ENABLED is not set
 CONFIG_FREERTOS_UNICORE=y
 

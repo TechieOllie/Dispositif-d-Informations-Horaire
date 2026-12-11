@@ -1,5 +1,5 @@
 # clangd reads build/compile_commands.json (written by `idf.py build`), but
-# those are xtensa-esp32-elf-gcc command lines: --query-driver (in
+# those are xtensa-esp32s3-elf-gcc command lines: --query-driver (in
 # .vscode/settings.json) lets clangd ask that compiler for its own include
 # paths and target, and the flags below are GCC/Xtensa-only ones clang would
 # otherwise report as errors.

@@ -72,18 +72,19 @@ menu "Dispositif d'Informations Horaire"
 
 
     menu "Buttons"
+        comment "Wired to GND, internal pull-ups. GPIO 0-21 can wake the S3 from Deep-sleep."
         config DIH_BUTTON_UP
             int "Up"
-            default 26
+            default 4
         config DIH_BUTTON_DOWN
             int "Down"
-            default 25
+            default 5
         config DIH_BUTTON_SELECT
             int "Select"
-            default 17
+            default 6
         config DIH_BUTTON_BACK
             int "Back"
-            default 16
+            default 21
     endmenu
 
 endmenu

@@ -13,7 +13,7 @@
 
 static const char *TAG = "epaper";
 
-#define EPAPER_HOST     SPI2_HOST
+#define EPAPER_HOST     SPI2_HOST  // FSPI on the ESP32-S3
 #define EPAPER_CLOCK_HZ (4 * 1000 * 1000)
 #define EPAPER_CHUNK    4000  // bytes per SPI transaction (DMA limit is 4092)
 #define BUSY_TIMEOUT_US (10 * 1000 * 1000)

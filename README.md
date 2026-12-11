@@ -4,7 +4,7 @@ Le **Dispositif d’Informations Horaire** (DIH) est un module destiné à
 afficher l’emploi du temps de la salle de l’ESEO devant laquelle il est
 placé. Le projet s’appelait auparavant *WhatHereWhen*.
 
-Firmware en C pour un ESP32-WROOM-32D avec un écran e-paper 4,2", un lecteur
+Firmware en C pour un ESP32-S3-WROOM-1 avec un écran e-paper 4,2", un lecteur
 RFID RC522 et quatre boutons. Il reprend le projet
 [AgenDynamics](https://github.com/Ben11rabe/AgenDynamics) de l’équipe
 précédente (même matériel, même API de planning), réécrit en ESP-IDF pur :
@@ -44,13 +44,26 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 
 | Composant | Signal | GPIO |
 | --- | --- | --- |
-| Écran e-paper GDEW042T2 (SPI2/HSPI) | MOSI / CLK / CS | 13 / 14 / 15 |
-| | DC / RST / BUSY | 32 / 27 / 33 |
-| RC522 (SPI3/VSPI) | MISO / MOSI / SCK / SDA | 19 / 23 / 18 / 5 |
+| Écran e-paper GDEW042T2 (SPI2/FSPI) | MOSI / CLK / CS | 11 / 12 / 10 |
+| | DC / RST / BUSY | 9 / 8 / 7 |
+| RC522 (SPI3) | MISO / MOSI / SCK / SDA | 18 / 17 / 16 / 15 |
 | | RST | non utilisé (reset logiciel) ; à régler dans menuconfig s’il est câblé |
-| Boutons (vers GND, pull-ups internes) | Haut / Bas / Valider / Retour | 26 / 25 / 17 / 16 |
+| Boutons (vers GND, pull-ups internes) | Haut / Bas / Valider / Retour | 4 / 5 / 6 / 21 |
 
 Toutes les broches se changent dans `idf.py menuconfig`.
+
+Broches à **ne pas utiliser** sur l’ESP32-S3-WROOM-1 :
+
+- **GPIO 26 à 32** : reliées à la flash ; **33 à 37** aussi sur les modules à
+  PSRAM octale (variantes R8) ; les GPIO 22 à 25 n’existent pas. Le câblage
+  de l’ancienne carte ESP32 (DC 32, BUSY 33, RST 27, boutons 25/26) ne se
+  reprend donc pas tel quel.
+- **GPIO 19 / 20** : USB natif (journal, flash et JTAG sans sonde).
+- **GPIO 43 / 44** : UART0 (journal et flash par le convertisseur USB-série).
+- **GPIO 0, 3, 45, 46** : broches de démarrage (*strapping*).
+
+L’écran utilise les broches IO_MUX du bus FSPI (10/11/12), et les boutons
+des GPIO 0–21 : seules celles-ci peuvent réveiller le S3 du Deep-sleep.
 
 ## Installer l’environnement
 
@@ -130,6 +143,9 @@ ouvert `IoT` (fixé dans `main/wifi.c`).
 `sdkconfig.defaults` n’est lu qu’à la création de `sdkconfig` : après l’avoir
 modifié, lancer `idf.py fullclean` (ou supprimer `sdkconfig`).
 
+En venant d’une copie compilée pour l’ancien ESP32, changer de cible une
+fois : `idf.py set-target esp32s3` (recrée `sdkconfig` et vide `build/`).
+
 ### 5. Compiler et flasher
 
 `Ctrl+E` puis `D` (*ESP-IDF: Build, Flash and Start a Monitor on Your
@@ -157,7 +173,7 @@ installées automatiquement (`.devcontainer/devcontainer.json`) :
 - **clangd** (`llvm-vs-code-extensions.vscode-clangd`) : autocomplétion,
   navigation et erreurs en direct. clangd est dans l’image : c’est celui
   d’Espressif (`esp-clang`), le seul qui connaît l’architecture Xtensa de
-  l’ESP32 ; un clangd standard échoue sur chaque fichier. Refuser si
+  l’ESP32-S3 ; un clangd standard échoue sur chaque fichier. Refuser si
   l’extension propose d’en télécharger un.
 
 **Compiler une fois** (`Ctrl+E` `B` ou `Ctrl+Shift+B`) : clangd lit
@@ -246,7 +262,9 @@ La carte est reliée au PC par son USB, qui est aussi le port série (UART0 à
   brut : `python -m serial.tools.miniterm /dev/ttyUSB0 115200` (`Ctrl+]`
   pour quitter).
 
-Le port s’appelle `/dev/ttyUSB0` (puce CP210x ou CH340) ou `/dev/ttyACM0`.
+Le port s’appelle `/dev/ttyUSB0` (port *UART* d’une DevKitC-1, puce CP210x
+ou CH340) ou `/dev/ttyACM0` (port *USB*, l’USB-Serial/JTAG intégré au S3).
+Le journal sort sur les deux, et les deux savent flasher.
 
 **Linux** : rien à faire. Le conteneur voit le `/dev` de la machine, même
 pour une carte branchée après son démarrage.
@@ -305,34 +323,29 @@ Panic handler behaviour* → *GDBStub on panic*. `idf.py monitor` (ou
 GDB tout seul sur le plantage, par le même câble USB. Ne pas laisser ce
 réglage sur un module installé : il resterait bloqué au lieu de redémarrer.
 
-### Pas à pas : JTAG avec une ESP-Prog
+### Pas à pas : JTAG par l’USB intégré
 
 Pour poser des points d’arrêt, avancer pas à pas et lire les variables
-pendant que le programme tourne, il faut une sonde JTAG externe :
-l’ESP32 classique n’en a pas d’intégrée. La plus simple est l’**ESP-Prog**
-d’Espressif. Sous Linux et Windows uniquement : le conteneur ne voit pas
-l’USB sur Mac.
+pendant que le programme tourne, l’ESP32-S3 n’a besoin d’**aucune sonde** :
+son USB-Serial/JTAG intégré (GPIO 19 et 20, le port *USB* d’une DevKitC-1)
+fait aussi JTAG. Aucune broche n’est partagée avec l’écran. Sous Linux et
+Windows uniquement : le conteneur ne voit pas l’USB sur Mac.
 
-> ⚠️ **Conflit de broches** : le JTAG de l’ESP32 utilise toujours les
-> **GPIO 12, 13, 14 et 15**, et l’écran e-paper utilise déjà les **GPIO 13,
-> 14 et 15**. Le débogage JTAG ne marche donc **qu’écran débranché**, ou sur
-> une future version du PCB qui déplace l’écran sur d’autres broches. À
-> savoir avant d’acheter une ESP-Prog.
-
-Câblage (connecteur JTAG de l’ESP-Prog → ESP32) : TMS → GPIO14, TCK → GPIO13,
-TDO → GPIO15, TDI → GPIO12, GND → GND.
-
-1. **Sur la machine** (pas dans le conteneur), autoriser l’accès à la sonde
+1. **Sur la machine** (pas dans le conteneur), autoriser l’accès au port JTAG
    avec les règles udev d’OpenOCD :
    - NixOS : `services.udev.packages = [ pkgs.openocd ];`
    - autres Linux : le fichier est fourni dans le projet,
      `sudo cp .devcontainer/60-openocd.rules /etc/udev/rules.d/`, puis
-     `sudo udevadm control --reload` et rebrancher la sonde.
+     `sudo udevadm control --reload` et rebrancher la carte.
 2. **Flasher** le programme (`Ctrl+E` `F`).
-3. **Lancer le débogage** : `F5`, configuration *Debug (JTAG, ESP-Prog)*
+3. **Lancer le débogage** : `F5`, configuration *Debug (JTAG, USB)*
    (`.vscode/launch.json`). L’extension démarre OpenOCD avec
-   `board/esp32-wrover-kit-3.3v.cfg` (interface FT2232 de l’ESP-Prog + cible
-   ESP32) et y attache GDB.
+   `board/esp32s3-builtin.cfg` et y attache GDB.
+
+> ⚠️ Le Deep-sleep coupe l’USB intégré : la session JTAG (et le port
+> `/dev/ttyACM0`) disparaît à chaque mise en veille. Pour déboguer, poser un
+> point d’arrêt avant `esp_deep_sleep_start()` dans `main/app.c`, ou suivre
+> le journal par le port *UART*.
 
 Sans l’extension : `idf.py openocd` dans un terminal du conteneur, puis
 `idf.py gdb` dans un autre.

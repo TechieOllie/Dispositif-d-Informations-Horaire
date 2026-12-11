@@ -2,17 +2,17 @@
   "version": "0.2.0",
   "configurations": [
     {
-      // JTAG debugging through an ESP-Prog: breakpoints, stepping, variables,
+      // JTAG debugging through the ESP32-S3's built-in USB-Serial/JTAG (the
+      // "USB" port, GPIO 19/20): breakpoints, stepping, variables,
       // peripheral registers. The ESP-IDF extension starts OpenOCD with
       // idf.openOcdConfigs (.vscode/settings.json) and attaches GDB to the
       // program already flashed (flash first: ESP-IDF: Flash).
       //
-      // Wiring (ESP-Prog JTAG header -> ESP32): TMS->GPIO14, TCK->GPIO13,
-      // TDO->GPIO15, TDI->GPIO12, GND->GND. On this board GPIO 13-15 are also
-      // the e-paper's SPI pins: unplug the display while debugging.
+      // Plug a USB cable into that port: no probe, no wiring, and no pin is
+      // shared with the display.
       "type": "gdbtarget",
       "request": "attach",
-      "name": "Debug (JTAG, ESP-Prog)"
+      "name": "Debug (JTAG, USB)"
     }
   ]
 }

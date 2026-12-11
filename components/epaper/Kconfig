@@ -1,25 +1,25 @@
 menu "E-paper display (GDEW042T2)"
 
-    comment "4.2\" 400x300 panel on SPI2 (HSPI)"
+    comment "4.2\" 400x300 panel on SPI2 (FSPI); MOSI/CLK/CS default to its IO_MUX pins"
 
     config EPAPER_MOSI
         int "MOSI (DIN)"
-        default 13
+        default 11
     config EPAPER_CLK
         int "CLK"
-        default 14
+        default 12
     config EPAPER_CS
         int "CS"
-        default 15
+        default 10
     config EPAPER_DC
         int "DC"
-        default 32
+        default 9
     config EPAPER_RST
         int "RST"
-        default 27
+        default 8
     config EPAPER_BUSY
         int "BUSY"
-        default 33
+        default 7
     config EPAPER_PWR_GPIO
         int "Display VCC power control GPIO (-1 if always powered)"
         default -1
