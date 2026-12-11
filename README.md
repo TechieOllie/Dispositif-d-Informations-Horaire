@@ -246,9 +246,43 @@ l’extension.
 
 ## Port série (UART)
 
-La carte est reliée au PC par son USB, qui est aussi le port série (UART0 à
-115200 bauds) : c’est par là qu’on flashe et qu’on lit le journal
-(`ESP_LOGI`…).
+L’ESP32-S3 a deux ports série, et le journal (`ESP_LOGI`…) sort sur les deux :
+
+- **l’USB intégré** (USB-Serial/JTAG, GPIO 19/20, `/dev/ttyACM0`) : c’est par
+  là qu’on **flashe**. Il disparaît à chaque Deep-sleep (le module ne reste
+  éveillé que quelques secondes toutes les 30 min : appuyer sur **RST** pour
+  le réveiller) et le journal s’y arrête quand le Wi-Fi s’éteint, avant
+  l’écran : il manque la fin de chaque réveil ;
+- **l’UART0** (GPIO 43/44, 115200 bauds, `/dev/ttyUSB0`), par un adaptateur
+  USB-série : c’est là qu’on lit le **journal complet**, jusqu’à
+  `refreshed in … ms` et `sleeping … s`.
+
+### Câbler l’adaptateur USB-série (CH340, CP2102…)
+
+| Adaptateur | ESP32-S3 |
+| --- | --- |
+| RX | GPIO 43 (TX de l’ESP32-S3) |
+| TX | GPIO 44 (RX de l’ESP32-S3) |
+| GND | GND |
+
+- **RX et TX se croisent** : le RX de l’adaptateur va sur le TX de l’ESP32-S3.
+  Câblés RX→RX / TX→TX, on ne reçoit rien du tout.
+- Logique **3,3 V** : mettre le cavalier 5V/3V3 de l’adaptateur sur 3V3, et
+  ne pas relier son VCC (la carte est alimentée par son USB).
+- Sans fils EN/IO0, l’adaptateur ne peut ni redémarrer ni flasher la carte :
+  on flashe par l’USB intégré.
+
+Pour lire le journal avec [tio](https://github.com/tio/tio) (`Ctrl+T` `Q`
+pour quitter), puis appuyer sur **RST** :
+
+```bash
+tio -b 115200 /dev/serial/by-id/usb-1a86_USB2.0-Serial-if00-port0   # CH340
+```
+
+Le chemin `/dev/serial/by-id/…` reste le même quel que soit l’ordre de
+branchement ; `ls /dev/serial/by-id/` donne celui de votre adaptateur.
+
+### Moniteurs
 
 - **Dans VS Code** : `Ctrl+E` `P` (*ESP-IDF: Select Port to Use*), puis
   `Ctrl+E` `M` (*ESP-IDF: Monitor Device*). Le moniteur s’ouvre dans un
@@ -262,9 +296,7 @@ La carte est reliée au PC par son USB, qui est aussi le port série (UART0 à
   brut : `python -m serial.tools.miniterm /dev/ttyUSB0 115200` (`Ctrl+]`
   pour quitter).
 
-Le port s’appelle `/dev/ttyUSB0` (port *UART* d’une DevKitC-1, puce CP210x
-ou CH340) ou `/dev/ttyACM0` (port *USB*, l’USB-Serial/JTAG intégré au S3).
-Le journal sort sur les deux, et les deux savent flasher.
+### Accès aux ports depuis le conteneur
 
 **Linux** : rien à faire. Le conteneur voit le `/dev` de la machine, même
 pour une carte branchée après son démarrage.
@@ -274,7 +306,8 @@ pour une carte branchée après son démarrage.
 administrateur, à chaque branchement :
 
 ```powershell
-usbipd list                    # repérer le BUSID du CP210x / CH340
+usbipd list                    # repérer les BUSID : « USB JTAG/serial debug unit » (l’ESP32-S3) et le CH340 / CP210x
+                               # bind + attach pour chacun des deux
 usbipd bind --busid 1-4        # une seule fois par périphérique
 usbipd attach --wsl --busid 1-4
 ```
