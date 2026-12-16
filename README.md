@@ -42,6 +42,9 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 - Si le réseau tombe, le dernier planning reste affiché avec la mention
   *Hors ligne*. Sans planning enregistré, le module réessaie après 1, 2, 5, 15
   puis 30 min, pour ne pas vider la batterie.
+- Pendant sa courte période connectée au Wi-Fi, le module expose une route
+  HTTP de diagnostic en lecture seule : `GET /health`. Elle répond
+  `{"status":"ok"}` et n’est plus accessible quand le module se rendort.
 
 ## Matériel
 

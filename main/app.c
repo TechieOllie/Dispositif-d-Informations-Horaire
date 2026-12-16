@@ -16,6 +16,7 @@
 #include "settings.h"
 #include "timekeeping.h"
 #include "ui.h"
+#include "web_server.h"
 #include "wifi.h"
 
 static const char *TAG = "app";
@@ -56,6 +57,9 @@ static bool download(int room_id)
 {
     wifi_start();
     bool connected = wifi_wait_connected(pdMS_TO_TICKS(BOOT_WIFI_WAIT_MS));
+    if (connected) {
+        web_server_start();  // logs its own errors; the planning matters more
+    }
     if (connected && planning_fetch(room_id, &s_fetched)) {
         timekeeping_sync(s_fetched.server_time_us);
         s_planning = s_fetched;
@@ -70,6 +74,7 @@ static bool download(int room_id)
         s_offline = true;
         s_failures++;
     }
+    web_server_stop();
     wifi_stop();
     s_next_fetch = schedule_next_fetch(time(NULL), s_have_planning, s_failures, timekeeping_drift_known());
     return connected;
@@ -78,7 +83,7 @@ static bool download(int room_id)
 // The default log level is WARN, to keep the Wi-Fi driver quiet; these are ours.
 static void log_init(void)
 {
-    static const char *const tags[] = {"app", "epaper", "planning", "time", "ui"};
+    static const char *const tags[] = {"app", "epaper", "planning", "time", "ui", "web_server"};
     for (size_t i = 0; i < sizeof tags / sizeof tags[0]; i++) {
         esp_log_level_set(tags[i], ESP_LOG_INFO);
     }

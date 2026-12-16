@@ -10,6 +10,7 @@ idf_component_register(
         "text.c"
         "timekeeping.c"
         "ui.c"
+        "web_server.c"
         "wifi.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
@@ -17,6 +18,7 @@ idf_component_register(
         esp_driver_gpio
         esp_event
         esp_http_client
+        esp_http_server
         esp_netif
         esp_pm
         esp_timer
