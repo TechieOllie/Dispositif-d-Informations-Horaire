@@ -12,7 +12,6 @@ idf_component_register(
         "text.c"
         "timekeeping.c"
         "ui.c"
-        "web_server.c"
         "wifi.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
