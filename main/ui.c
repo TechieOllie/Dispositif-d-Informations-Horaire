@@ -141,7 +141,7 @@ void ui_setup(const char *ssid, const char *password, const char *url)
     gfx_text(text_x, 180, password, 3, GFX_BLACK);
 
     gfx_hline(0, 232, W, GFX_BLACK);
-    gfx_text_centered(242, "2. Si la page ne s'ouvre pas :", 2, GFX_BLACK);
+    gfx_text_centered(242, "2. Ouvrez la notification ou :", 2, GFX_BLACK);
     gfx_text_centered(266, url, 3, GFX_BLACK);
     present();
 }
