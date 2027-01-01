@@ -176,7 +176,7 @@ Pour choisir la salle, au premier démarrage :
    chaque démarrage) ;
 2. la page de configuration s’ouvre, ou une notification la propose ; sinon,
    rester connecté malgré l’absence d’Internet et ouvrir
-   `http://192.168.4.1` ;
+   `http://4.3.2.1` ;
 3. choisir la salle et valider : le module redémarre et affiche son planning.
 
 Pour changer de salle ensuite, **maintenir le bouton 2 s**. Sans choix au bout

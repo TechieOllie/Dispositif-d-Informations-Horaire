@@ -26,7 +26,11 @@
 
 static const char *TAG = "setup";
 
-#define SETUP_URL       "http://192.168.4.1"  // ESP-IDF's default access point address
+// Not a private address (192.168.x.x...): Android never offers the page of a
+// portal whose DNS answers with one. Nothing is hidden by using a public
+// address here, the setup network has no Internet access.
+#define SETUP_IP        "4.3.2.1"
+#define SETUP_URL       "http://" SETUP_IP
 #define PASSWORD_LEN    10
 #define SAVED_BIT       BIT0
 #define REPLY_DELAY_MS  1500  // lets the confirmation page reach the browser
@@ -196,6 +200,14 @@ static void start_access_point(const char *ssid, const char *password)
 {
     ESP_ERROR_CHECK(esp_netif_init());
     esp_netif_t *netif = esp_netif_create_default_wifi_ap();
+    esp_netif_ip_info_t ip = {0};
+    ESP_ERROR_CHECK(esp_netif_str_to_ip4(SETUP_IP, &ip.ip));
+    ESP_ERROR_CHECK(esp_netif_str_to_ip4("255.255.255.0", &ip.netmask));
+    ip.gw = ip.ip;
+    ESP_ERROR_CHECK(esp_netif_dhcps_stop(netif));  // needed to change the address
+    ESP_ERROR_CHECK(esp_netif_set_ip_info(netif, &ip));
+    ESP_ERROR_CHECK(esp_netif_dhcps_start(netif));
+
     const wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
 
@@ -208,9 +220,6 @@ static void start_access_point(const char *ssid, const char *password)
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_AP));
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_AP, &config));
     ESP_ERROR_CHECK(esp_wifi_start());
-
-    esp_netif_ip_info_t ip;
-    ESP_ERROR_CHECK(esp_netif_get_ip_info(netif, &ip));
     captive_dns_start(ip.ip.addr);
 }
 
