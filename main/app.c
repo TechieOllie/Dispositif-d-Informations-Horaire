@@ -4,6 +4,7 @@
 #include <string.h>
 #include <time.h>
 
+#include "button.h"
 #include "epaper.h"
 #include "esp_attr.h"
 #include "esp_log.h"
@@ -14,6 +15,7 @@
 #include "schedule.h"
 #include "sdkconfig.h"
 #include "settings.h"
+#include "setup.h"
 #include "timekeeping.h"
 #include "ui.h"
 #include "web_server.h"
@@ -83,7 +85,7 @@ static bool download(int room_id)
 // The default log level is WARN, to keep the Wi-Fi driver quiet; these are ours.
 static void log_init(void)
 {
-    static const char *const tags[] = {"app", "epaper", "planning", "time", "ui", "web_server"};
+    static const char *const tags[] = {"app", "button", "dns", "epaper", "planning", "setup", "time", "ui", "web_server"};
     for (size_t i = 0; i < sizeof tags / sizeof tags[0]; i++) {
         esp_log_level_set(tags[i], ESP_LOG_INFO);
     }
@@ -96,19 +98,19 @@ void app_run(void)
     timekeeping_init();
     ui_init();
 
-    int room_id = settings_get_room();
-    const room_t *room = room_by_id(room_id);
-    if (!room) {
-        room_id = 195;
-    } else {
-        ESP_LOGI(TAG, "room %d (%s)", room->id, room->name);
+    bool setup_requested = button_setup_requested();
+    const room_t *room = room_by_id(settings_get_room());
+    if (!room || setup_requested) {
+        setup_run();  // never returns
     }
+    int room_id = room->id;
+    ESP_LOGI(TAG, "room %d (%s)", room->id, room->name);
 
-    // 1. Download if it is time to. Otherwise this wake is for a course that
+    // 1. Download if it is time to, or if the button asks. Otherwise this wake is for a course that
     // starts or ends: the saved planning is enough, Wi-Fi stays off.
     time_t now = time(NULL);
     bool connected = false;
-    if (!s_have_planning || !schedule_clock_valid(now) || schedule_fetch_due(now, s_next_fetch)) {
+    if (button_woke() || !s_have_planning || !schedule_clock_valid(now) || schedule_fetch_due(now, s_next_fetch)) {
         connected = download(room_id);
     } else {
         ESP_LOGI(TAG, "using the saved planning, Wi-Fi off");
@@ -119,6 +121,7 @@ void app_run(void)
 
     // 3. Hold the display pins (and cut its power if it has a switch), then Deep-sleep.
     epaper_power_off();
+    button_arm_wake();  // may wait for its release: before the sleep time is computed
     int64_t sleep_s = schedule_sleep_seconds(time(NULL), s_next_fetch, s_have_planning ? &s_planning : NULL);
     ESP_LOGI(TAG, "sleeping %lld s", sleep_s);
     esp_sleep_enable_timer_wakeup(timekeeping_sleep_us((uint64_t)sleep_s * 1000000ULL));

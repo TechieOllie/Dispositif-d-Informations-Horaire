@@ -30,7 +30,7 @@ int settings_get_room(void)
     return room;
 }
 
-void settings_set_room(int room_id)
+esp_err_t settings_set_room(int room_id)
 {
     nvs_handle_t nvs;
     esp_err_t err = nvs_open(NAMESPACE, NVS_READWRITE, &nvs);
@@ -44,4 +44,5 @@ void settings_set_room(int room_id)
     if (err != ESP_OK) {
         ESP_LOGE(TAG, "saving room %d: %s", room_id, esp_err_to_name(err));
     }
+    return err;
 }

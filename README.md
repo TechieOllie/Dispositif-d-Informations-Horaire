@@ -36,9 +36,10 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
   week-end, il ne télécharge rien jusqu’aux prochaines heures de cours (une
   fois par 24 h au plus). L’écran n’est redessiné que si ce qu’il affiche
   change.
-- La salle se choisit sur le module : on passe un **badge administrateur**,
-  puis on choisit bâtiment → étage → salle avec les boutons. Le choix est
-  enregistré en flash et survit aux coupures de courant.
+- Tant qu’aucune salle n’est choisie, ou si on maintient le bouton, le module
+  crée son propre **réseau Wi-Fi de configuration** : on scanne le QR code
+  affiché, et la page où choisir la salle s’ouvre. Le choix est enregistré en
+  flash et survit aux coupures de courant.
 - Si le réseau tombe, le dernier planning reste affiché avec la mention
   *Hors ligne*. Sans planning enregistré, le module réessaie après 1, 2, 5, 15
   puis 30 min, pour ne pas vider la batterie.
@@ -54,7 +55,11 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 | | DC / RST / BUSY | 9 / 8 / 7 |
 | RC522 (SPI3) | MISO / MOSI / SCK / SDA | 18 / 17 / 16 / 15 |
 | | RST | non utilisé (reset logiciel) ; à régler dans menuconfig s’il est câblé |
-| Boutons (vers GND, pull-ups internes) | Haut / Bas / Valider / Retour | 4 / 5 / 6 / 21 |
+| Bouton de configuration (poussoir vers GND, pull-up interne) | | 4 |
+| Interrupteur marche/arrêt | sur le **+** de l’alimentation, avant le régulateur | – |
+
+L’interrupteur coupe l’alimentation et n’occupe aucune broche ; il ne coupe
+pas celle qui arrive par le câble USB. La salle choisie est conservée.
 
 Toutes les broches se changent dans `idf.py menuconfig`.
 
@@ -68,8 +73,8 @@ Broches à **ne pas utiliser** sur l’ESP32-S3-WROOM-1 :
 - **GPIO 43 / 44** : UART0 (journal et flash par le convertisseur USB-série).
 - **GPIO 0, 3, 45, 46** : broches de démarrage (*strapping*).
 
-L’écran utilise les broches IO_MUX du bus FSPI (10/11/12), et les boutons
-des GPIO 0–21 : seules celles-ci peuvent réveiller le S3 du Deep-sleep.
+L’écran utilise les broches IO_MUX du bus FSPI (10/11/12), et le bouton
+une des GPIO 0–21 : seules celles-ci peuvent réveiller le S3 du Deep-sleep.
 
 ### Couper l’alimentation de l’écran (prochain PCB)
 
@@ -166,6 +171,24 @@ Pour tester sur un autre réseau (2,4 GHz), renseigner *Test network SSID* et
 Horaire*, puis recompiler et flasher. Vider le SSID pour revenir à `IoT`. Ces
 valeurs restent dans `sdkconfig`, ignoré par git, mais sont en clair dans le
 firmware.
+
+Pour choisir la salle, au premier démarrage :
+
+1. scanner le QR code de l’écran avec l’appareil photo du téléphone, ou
+   rejoindre le réseau `DIH-XXXX` avec le mot de passe affiché (il change à
+   chaque démarrage) ;
+2. la page de configuration s’ouvre, ou une notification la propose ; sinon,
+   rester connecté malgré l’absence d’Internet et ouvrir
+   `http://192.168.4.1` ;
+3. choisir la salle et valider : le module redémarre et affiche son planning.
+
+Pour changer de salle ensuite, **maintenir le bouton 2 s**. Sans choix au bout
+de 10 min (réglable), le module revient à sa salle actuelle ; s’il n’en a pas,
+il s’endort jusqu’à un appui sur le bouton ou un redémarrage.
+
+Sans bouton câblé, effacer les réglages avec
+`parttool.py --port /dev/ttyACM0 erase_partition --partition-name nvs`, puis
+redémarrer le module.
 
 `sdkconfig.defaults` n’est lu qu’à la création de `sdkconfig` : après l’avoir
 modifié, lancer `idf.py fullclean` (ou supprimer `sdkconfig`).
@@ -466,12 +489,10 @@ sinon CMake garde l’ancien chemin d’ESP-IDF en cache et la compilation
 
 Sur le module :
 
-| Écran | Haut / Bas | Valider | Retour |
-| --- | --- | --- | --- |
-| Planning | – | rafraîchir maintenant | – |
-| Menu (après un badge admin) | se déplacer | niveau suivant / choisir la salle | niveau précédent, puis quitter |
-
-Le menu se ferme aussi tout seul après 2 minutes sans action.
+| Bouton de configuration, module endormi | |
+| --- | --- |
+| Appui court | rafraîchir maintenant |
+| Maintenu 2 s | choisir la salle |
 
 ## Travailler en équipe : issues, branches, pull requests
 
@@ -588,6 +609,8 @@ before merging*.
 | `main/schedule.c` | Quand se réveiller : téléchargements, débuts et fins de cours, nouveaux essais |
 | `main/rooms.c` | Noms des salles et leurs identifiants dans l’API |
 | `main/ui.c` | Mise en page des écrans |
+| `main/setup.c`, `captive_dns.c` | Choix de la salle : point d’accès Wi-Fi, page web et son ouverture automatique |
+| `main/button.c` | Bouton de configuration, réveil du Deep-sleep |
 | `main/wifi.c`, `rfid.c`, `buttons.c`, `settings.c`, `timekeeping.c` | Un périphérique ou un service chacun |
 | `components/epaper/` | Pilote de l’écran GDEW042T2 (porté de CalEPD) et petite couche de dessin avec une police 5×7 |
 | `.devcontainer/` | Environnement de développement : image ESP-IDF figée, utilisateur, accès USB, extensions VS Code ; règles udev d’OpenOCD pour la machine |

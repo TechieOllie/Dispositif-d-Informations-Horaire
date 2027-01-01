@@ -2,11 +2,13 @@ idf_component_register(
     SRCS
         "main.c"
         "app.c"
-       
+        "button.c"
+        "captive_dns.c"
         "planning.c"
         "rooms.c"
         "schedule.c"
         "settings.c"
+        "setup.c"
         "text.c"
         "timekeeping.c"
         "ui.c"
@@ -14,6 +16,7 @@ idf_component_register(
         "wifi.c"
     INCLUDE_DIRS "."
     PRIV_REQUIRES
+        bootloader_support
         epaper
         esp_driver_gpio
         esp_event
@@ -24,6 +27,7 @@ idf_component_register(
         esp_timer
         esp_wifi
         json
+        lwip
         nvs_flash
 )
 target_compile_options(${COMPONENT_LIB} PRIVATE -Wall -Wextra -Werror)

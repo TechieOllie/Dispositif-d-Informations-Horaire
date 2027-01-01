@@ -6,6 +6,7 @@
 
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
 #include "esp_system.h"
 #include "sdkconfig.h"
 
@@ -23,6 +24,7 @@ static const char *TAG = "time";
 
 RTC_DATA_ATTR static int64_t s_slept_us;       // timer time asked for since the last sync
 RTC_DATA_ATTR static int64_t s_last_sleep_us;  // the part of it asked for by the last sleep
+RTC_DATA_ATTR static int64_t s_sleep_start_us;  // clock when it began
 RTC_DATA_ATTR static int64_t s_corrected_us;   // drift already taken off the clock since the last sync
 RTC_DATA_ATTR static int32_t s_drift_ppm;      // > 0: the timer is fast (wakes early)
 RTC_DATA_ATTR static bool s_drift_known;
@@ -32,6 +34,20 @@ static int64_t now_us(void)
     struct timeval tv;
     gettimeofday(&tv, NULL);
     return (int64_t)tv.tv_sec * 1000000 + tv.tv_usec;
+}
+
+// The button can end a sleep before the timer: count only the time that passed.
+// The clock runs on the same oscillator as the timer, so it measures just that.
+static void shorten_last_sleep(void)
+{
+    if (esp_reset_reason() != ESP_RST_DEEPSLEEP || esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
+        return;
+    }
+    int64_t slept_us = now_us() - s_sleep_start_us;
+    if (slept_us >= 0 && slept_us < s_last_sleep_us) {
+        s_slept_us -= s_last_sleep_us - slept_us;
+        s_last_sleep_us = slept_us;
+    }
 }
 
 // Takes the expected drift of the last sleep off the clock: several wakes may
@@ -53,6 +69,7 @@ void timekeeping_init(void)
 {
     setenv("TZ", CONFIG_DIH_TIMEZONE, 1);
     tzset();
+    shorten_last_sleep();
     correct_clock();
 }
 
@@ -111,6 +128,7 @@ uint64_t timekeeping_sleep_us(uint64_t real_us)
     }
     s_slept_us += asked;
     s_last_sleep_us = asked;
+    s_sleep_start_us = now_us();
     return (uint64_t)asked;
 }
 
