@@ -12,17 +12,20 @@
 #define EPAPER_HEIGHT      300
 #define EPAPER_BUFFER_SIZE (EPAPER_WIDTH * EPAPER_HEIGHT / 8)
 
-// Release Deep-sleep pin holds and power on display VCC early (call on wake).
-void epaper_power_on(void);
+// Call early on every wake. The display pins stay held, and the panel off,
+// until epaper_init().
+void epaper_wake(void);
 
-// Sets up SPI2 and the control pins. Call before anything else on SPI2.
+// Powers the panel, sets up SPI2 and the control pins. Only needed before an update.
 esp_err_t epaper_init(void);
 
 // 1 bit per pixel, rows of 50 bytes, MSB = leftmost pixel, 1 = white.
 uint8_t *epaper_framebuffer(void);
 
-// Full refresh from the framebuffer (~2 s, blocking), then deep sleep.
+// Full refresh from the framebuffer (~2 s, blocking), then deep sleep. An
+// error means the image may not be on the panel.
 esp_err_t epaper_update(void);
 
-// Deinit SPI, drive all lines LOW, cut VCC, and hold pins for Deep-sleep.
+// Deinit SPI, set every line to its idle level, cut VCC if it is switched, and
+// hold the pins for Deep-sleep.
 void epaper_power_off(void);

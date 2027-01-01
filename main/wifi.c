@@ -13,8 +13,15 @@
 
 static const char *TAG = "wifi";
 
-// Every module sits on the school's open "IoT" network.
-#define WIFI_SSID "IoT"
+// Every module sits on the school's open "IoT" network, unless menuconfig names
+// another one (bench tests).
+#define WIFI_DEFAULT_SSID "IoT"
+#define WIFI_SSID         (CONFIG_DIH_WIFI_SSID[0] ? CONFIG_DIH_WIFI_SSID : WIFI_DEFAULT_SSID)
+#define WIFI_PASSWORD     (CONFIG_DIH_WIFI_SSID[0] ? CONFIG_DIH_WIFI_PASSWORD : "")
+
+// Checked here because an over-long value would otherwise be cut silently.
+_Static_assert(sizeof CONFIG_DIH_WIFI_SSID - 1 <= 32, "Wi-Fi SSID: 32 bytes at most");
+_Static_assert(sizeof CONFIG_DIH_WIFI_PASSWORD - 1 <= 63, "Wi-Fi password: 63 characters at most");
 
 #define CONNECTED_BIT  BIT0
 #define RETRY_DELAY_US (5 * 1000 * 1000)
@@ -60,8 +67,10 @@ static void retry(void *arg)
 static void build_sta_config(wifi_config_t *config, bool use_cache)
 {
     memset(config, 0, sizeof *config);
-    strlcpy((char *)config->sta.ssid, WIFI_SSID, sizeof config->sta.ssid);
-    config->sta.threshold.authmode = WIFI_AUTH_OPEN;  // no password
+    // Not strlcpy: a 32-byte SSID fills the field, without a terminator.
+    memcpy(config->sta.ssid, WIFI_SSID, strlen(WIFI_SSID));
+    strlcpy((char *)config->sta.password, WIFI_PASSWORD, sizeof config->sta.password);
+    config->sta.threshold.authmode = WIFI_PASSWORD[0] ? WIFI_AUTH_WPA2_PSK : WIFI_AUTH_OPEN;
     if (use_cache && s_has_cached_ap) {
         config->sta.bssid_set = true;
         memcpy(config->sta.bssid, s_cached_bssid, sizeof config->sta.bssid);

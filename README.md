@@ -30,15 +30,18 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 
 - Affiche le **cours en cours** (ou *SALLE LIBRE* jusqu’au prochain) et le
   **cours suivant** de la salle, depuis l’API de planning de l’ESEO,
-  rechargés toutes les 30 min pendant les heures de cours (8 h–18 h en
-  semaine, réglable). La nuit et le week-end, le module dort jusqu’aux
-  prochaines heures de cours (réveil au moins toutes les 4 h). L’écran n’est
-  redessiné que si ce qu’il affiche change.
+  rechargés toutes les heures pendant les heures de cours (8 h–18 h en
+  semaine, réglable). Entre deux téléchargements, le module dort et se
+  réveille sans Wi-Fi quand un cours commence ou se termine. La nuit et le
+  week-end, il ne télécharge rien jusqu’aux prochaines heures de cours (une
+  fois par 24 h au plus). L’écran n’est redessiné que si ce qu’il affiche
+  change.
 - La salle se choisit sur le module : on passe un **badge administrateur**,
   puis on choisit bâtiment → étage → salle avec les boutons. Le choix est
   enregistré en flash et survit aux coupures de courant.
 - Si le réseau tombe, le dernier planning reste affiché avec la mention
-  *Hors ligne*.
+  *Hors ligne*. Sans planning enregistré, le module réessaie après 1, 2, 5, 15
+  puis 30 min, pour ne pas vider la batterie.
 
 ## Matériel
 
@@ -64,6 +67,21 @@ Broches à **ne pas utiliser** sur l’ESP32-S3-WROOM-1 :
 
 L’écran utilise les broches IO_MUX du bus FSPI (10/11/12), et les boutons
 des GPIO 0–21 : seules celles-ci peuvent réveiller le S3 du Deep-sleep.
+
+### Couper l’alimentation de l’écran (prochain PCB)
+
+Le firmware sait couper l’alimentation de l’écran entre deux
+rafraîchissements, mais il faut un interrupteur sur la carte :
+
+- un P-MOSFET ou un *load switch* sur le VCC de l’écran, commandé par une
+  GPIO libre (par exemple la **GPIO 14**) ;
+- une résistance qui le garde **ouvert** quand la GPIO est flottante
+  (démarrage, flash) : vers le 3,3 V pour un P-MOSFET.
+
+Puis, dans `idf.py menuconfig` → *E-paper display* : régler *Display VCC power
+control GPIO*, et cocher *active-low* pour un P-MOSFET. **Laisser -1 sur une
+carte sans interrupteur** : sinon l’écran, toujours alimenté, serait maintenu
+hors de sa veille et consommerait plus.
 
 ## Installer l’environnement
 
@@ -137,8 +155,14 @@ Rebuild Container*.
 
 ### 4. Configurer le module
 
-Rien à renseigner pour le Wi-Fi : le module se connecte toujours au réseau
-ouvert `IoT` (fixé dans `main/wifi.c`).
+Rien à renseigner pour le Wi-Fi : par défaut, le module se connecte au réseau
+ouvert `IoT`.
+
+Pour tester sur un autre réseau (2,4 GHz), renseigner *Test network SSID* et
+*Test network password* dans `idf.py menuconfig` → *Dispositif d’Informations
+Horaire*, puis recompiler et flasher. Vider le SSID pour revenir à `IoT`. Ces
+valeurs restent dans `sdkconfig`, ignoré par git, mais sont en clair dans le
+firmware.
 
 `sdkconfig.defaults` n’est lu qu’à la création de `sdkconfig` : après l’avoir
 modifié, lancer `idf.py fullclean` (ou supprimer `sdkconfig`).
@@ -250,7 +274,7 @@ L’ESP32-S3 a deux ports série, et le journal (`ESP_LOGI`…) sort sur les deu
 
 - **l’USB intégré** (USB-Serial/JTAG, GPIO 19/20, `/dev/ttyACM0`) : c’est par
   là qu’on **flashe**. Il disparaît à chaque Deep-sleep (le module ne reste
-  éveillé que quelques secondes toutes les 30 min : appuyer sur **RST** pour
+  éveillé que quelques secondes à chaque réveil : appuyer sur **RST** pour
   le réveiller) et le journal s’y arrête quand le Wi-Fi s’éteint, avant
   l’écran : il manque la fin de chaque réveil ;
 - **l’UART0** (GPIO 43/44, 115200 bauds, `/dev/ttyUSB0`), par un adaptateur
@@ -558,6 +582,7 @@ before merging*.
 | --- | --- |
 | `main/app.c` | Machine à états : écrans, menu, rythme des rafraîchissements. Une seule tâche gère l’écran. |
 | `main/planning.c` | Requête HTTP, lecture du JSON, choix du cours en cours / suivant |
+| `main/schedule.c` | Quand se réveiller : téléchargements, débuts et fins de cours, nouveaux essais |
 | `main/rooms.c` | Noms des salles et leurs identifiants dans l’API |
 | `main/ui.c` | Mise en page des écrans |
 | `main/wifi.c`, `rfid.c`, `buttons.c`, `settings.c`, `timekeeping.c` | Un périphérique ou un service chacun |
@@ -634,7 +659,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
   entrée de l’API était toujours affichée comme cours actuel.
 - **La liste des salles est filtrée** par bâtiment et étage ; avant, elle
   faisait défiler les 85 salles.
-- **Rafraîchissement toutes les 30 min** ; avant, toutes les 5 h
+- **Téléchargement toutes les heures** ; avant, toutes les 5 h
   (`pdMS_TO_TICKS(18000000)` à 100 Hz, alors que le commentaire disait 30 s).
 - **Des champs manquants dans le JSON** ne font plus planter le module.
 - **Le Wi-Fi se reconnecte** tout seul après une coupure.
@@ -644,7 +669,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
 
 ## Remarques
 
-- **Le Wi-Fi** est toujours le réseau ouvert `IoT` de l’ESEO (sans mot de
-  passe), fixé dans `main/wifi.c`.
+- **Le Wi-Fi** est le réseau ouvert `IoT` de l’ESEO (sans mot de passe), sauf
+  si un réseau de test est renseigné dans menuconfig.
 - **Le pilote d’écran** a été porté en C sans avoir été testé sur la carte :
   si l’écran reste blanc, chercher `epaper: ... still busy` dans le journal.
