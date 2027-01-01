@@ -175,7 +175,8 @@ static httpd_handle_t start_server(void)
 
 // ---- Access point --------------------------------------------------------------
 
-// New at each start and only shown on the screen: joining takes being there.
+// New at each start, and only on the screen and in the serial log: joining takes
+// being there.
 // Call while Wi-Fi is off (the entropy source uses the same hardware).
 static void make_password(char out[PASSWORD_LEN + 1])
 {
@@ -228,7 +229,7 @@ void setup_run(void)
     ui_setup(ssid, password, SETUP_URL);
     start_access_point(ssid, password);
     httpd_handle_t server = start_server();
-    ESP_LOGI(TAG, "join \"%s\" and open " SETUP_URL, ssid);
+    ESP_LOGI(TAG, "join \"%s\", password \"%s\", and open " SETUP_URL, ssid, password);
 
     // A fixed limit: a phone left connected must not keep the radio on.
     bool saved = xEventGroupWaitBits(s_events, SAVED_BIT, pdFALSE, pdTRUE,
