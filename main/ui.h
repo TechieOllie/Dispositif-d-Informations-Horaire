@@ -10,7 +10,8 @@
 // an unchanged screen costs nothing (and doesn't flash).
 void ui_init(void);
 
-void ui_maintenance(void);
+// How to reach the setup page, with a QR code to join the Wi-Fi network.
+void ui_setup(const char *ssid, const char *password, const char *url);
 void ui_message(const char *title, const char *detail);
 void ui_list(const char *title, const char *const *items, size_t count, size_t selected);
 

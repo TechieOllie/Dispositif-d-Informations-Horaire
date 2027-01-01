@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "nvs.h"
 #include "gfx.h"
+#include "qrcode.h"
 #include "text.h"
 
 static const char *TAG = "ui";
@@ -96,13 +97,52 @@ void ui_init(void)
     // SPI is initialized lazily in present() only when the display needs an update.
 }
 
-void ui_maintenance(void)
+// Version 3 (29 modules) with the setup network's name and password.
+#define QR_X     24
+#define QR_Y     66
+#define QR_SCALE 5  // 1 mm per module on this panel
+
+static void draw_qrcode(esp_qrcode_handle_t code)
 {
+    int size = esp_qrcode_get_size(code);
+    for (int y = 0; y < size; y++) {
+        for (int x = 0; x < size; x++) {
+            if (esp_qrcode_get_module(code, x, y)) {
+                gfx_fill_rect(QR_X + x * QR_SCALE, QR_Y + y * QR_SCALE, QR_SCALE, QR_SCALE, GFX_BLACK);
+            }
+        }
+    }
+}
+
+void ui_setup(const char *ssid, const char *password, const char *url)
+{
+    const int text_x = 200;  // right of the QR code and its margin
     gfx_clear(GFX_WHITE);
-    gfx_text_centered(100, "Mode maintenance", 3, GFX_BLACK);
-    gfx_text_centered(150, "Scannez un badge", 2, GFX_BLACK);
-    gfx_text_centered(174, "administrateur", 2, GFX_BLACK);
-    gfx_text_centered(280, "Aucune salle configuree", 1, GFX_BLACK);
+    gfx_text_centered(12, "Configuration", 3, GFX_BLACK);
+    gfx_hline(0, 44, W, GFX_BLACK);
+
+    // The format phone cameras know. Neither value has characters to escape.
+    char join[64];
+    snprintf(join, sizeof join, "WIFI:T:WPA;S:%s;P:%s;;", ssid, password);
+    esp_log_level_set("QRCODE", ESP_LOG_WARN);  // it logs the text, password included
+    esp_qrcode_config_t config = {
+        .display_func = draw_qrcode,
+        .max_qrcode_version = 3,
+        .qrcode_ecc_level = ESP_QRCODE_ECC_MED,
+    };
+    if (esp_qrcode_generate(&config, join) != ESP_OK) {
+        ESP_LOGE(TAG, "no QR code");  // the name and password are enough
+    }
+
+    gfx_text(text_x, 66, "1. Scannez ou", 2, GFX_BLACK);
+    gfx_text(text_x, 88, "rejoignez :", 2, GFX_BLACK);
+    gfx_text(text_x, 112, ssid, 3, GFX_BLACK);
+    gfx_text(text_x, 156, "Mot de passe :", 2, GFX_BLACK);
+    gfx_text(text_x, 180, password, 3, GFX_BLACK);
+
+    gfx_hline(0, 232, W, GFX_BLACK);
+    gfx_text_centered(242, "2. Ouvrez la notification ou :", 2, GFX_BLACK);
+    gfx_text_centered(266, url, 3, GFX_BLACK);
     present();
 }
 

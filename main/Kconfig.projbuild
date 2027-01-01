@@ -86,21 +86,23 @@ menu "Dispositif d'Informations Horaire"
             default 120
     endmenu
 
-
-    menu "Buttons"
-        comment "Wired to GND, internal pull-ups. GPIO 0-21 can wake the S3 from Deep-sleep."
-        config DIH_BUTTON_UP
-            int "Up"
+    menu "Setup"
+        config DIH_SETUP_TIMEOUT_MIN
+            int "Stop the setup access point after (minutes)"
+            range 1 60
+            default 10
+            help
+                To pick a room, the module creates a Wi-Fi network. If none is
+                picked in this time, it goes back to its current room, or
+                sleeps until the button or a reset when it has none.
+        config DIH_SETUP_BUTTON
+            int "Setup button GPIO (-1 if none)"
+            range -1 21
             default 4
-        config DIH_BUTTON_DOWN
-            int "Down"
-            default 5
-        config DIH_BUTTON_SELECT
-            int "Select"
-            default 6
-        config DIH_BUTTON_BACK
-            int "Back"
-            default 21
+            help
+                Wired to GND; the internal pull-up is used. Hold for 2 s to
+                pick another room, press briefly to refresh now. GPIO 0-21
+                only: no other can end the S3's Deep-sleep.
     endmenu
 
 endmenu
