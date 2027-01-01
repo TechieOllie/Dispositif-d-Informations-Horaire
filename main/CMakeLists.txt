@@ -5,6 +5,7 @@ idf_component_register(
        
         "planning.c"
         "rooms.c"
+        "schedule.c"
         "settings.c"
         "text.c"
         "timekeeping.c"

@@ -6,6 +6,7 @@
 
 #include "esp_attr.h"
 #include "esp_log.h"
+#include "esp_system.h"
 #include "sdkconfig.h"
 
 static const char *TAG = "time";
@@ -20,8 +21,10 @@ static const char *TAG = "time";
 #define MAX_DRIFT_PPM   100000                 // 10%: beyond that, not drift (reset, bad time...)
 #define DRIFT_ALPHA_DIV 2                      // each sample moves the estimate halfway
 
-RTC_DATA_ATTR static int64_t s_slept_us;  // timer time asked for since the last sync
-RTC_DATA_ATTR static int32_t s_drift_ppm;  // > 0: the timer is fast (wakes early)
+RTC_DATA_ATTR static int64_t s_slept_us;       // timer time asked for since the last sync
+RTC_DATA_ATTR static int64_t s_last_sleep_us;  // the part of it asked for by the last sleep
+RTC_DATA_ATTR static int64_t s_corrected_us;   // drift already taken off the clock since the last sync
+RTC_DATA_ATTR static int32_t s_drift_ppm;      // > 0: the timer is fast (wakes early)
 RTC_DATA_ATTR static bool s_drift_known;
 
 static int64_t now_us(void)
@@ -31,10 +34,26 @@ static int64_t now_us(void)
     return (int64_t)tv.tv_sec * 1000000 + tv.tv_usec;
 }
 
+// Takes the expected drift of the last sleep off the clock: several wakes may
+// pass without a sync, and courses must still change on time.
+static void correct_clock(void)
+{
+    int64_t now = now_us();
+    if (esp_reset_reason() == ESP_RST_DEEPSLEEP && s_drift_known && now >= VALID_AFTER * 1000000LL) {
+        int64_t ahead_us = s_last_sleep_us * s_drift_ppm / 1000000;
+        now -= ahead_us;
+        struct timeval tv = {.tv_sec = (time_t)(now / 1000000), .tv_usec = (suseconds_t)(now % 1000000)};
+        settimeofday(&tv, NULL);
+        s_corrected_us += ahead_us;
+    }
+    s_last_sleep_us = 0;
+}
+
 void timekeeping_init(void)
 {
     setenv("TZ", CONFIG_DIH_TIMEZONE, 1);
     tzset();
+    correct_clock();
 }
 
 static void learn_drift(int64_t error_us)
@@ -62,9 +81,10 @@ void timekeeping_sync(int64_t unix_us)
     int64_t error_us = local - unix_us;  // > 0: clock ahead, so the timer ran fast
     bool was_set = local >= VALID_AFTER * 1000000LL;
     if (was_set) {
-        learn_drift(error_us);
+        learn_drift(error_us + s_corrected_us);  // the timer's whole error, corrected or not
     }
     s_slept_us = 0;
+    s_corrected_us = 0;
 
     struct timeval tv = {.tv_sec = (time_t)(unix_us / 1000000), .tv_usec = (suseconds_t)(unix_us % 1000000)};
     settimeofday(&tv, NULL);
@@ -77,6 +97,11 @@ void timekeeping_sync(int64_t unix_us)
     }
 }
 
+bool timekeeping_drift_known(void)
+{
+    return s_drift_known;
+}
+
 uint64_t timekeeping_sleep_us(uint64_t real_us)
 {
     // The timer counts (1 + drift) times too fast: ask for proportionally more.
@@ -85,6 +110,7 @@ uint64_t timekeeping_sleep_us(uint64_t real_us)
         asked = (int64_t)real_us * 1000000 / (1000000 - s_drift_ppm);
     }
     s_slept_us += asked;
+    s_last_sleep_us = asked;
     return (uint64_t)asked;
 }
 

@@ -11,6 +11,7 @@
 #include "freertos/FreeRTOS.h"
 #include "planning.h"
 #include "rooms.h"
+#include "schedule.h"
 #include "sdkconfig.h"
 #include "settings.h"
 #include "timekeeping.h"
@@ -19,17 +20,15 @@
 
 static const char *TAG = "app";
 
-#define REFRESH_S         (CONFIG_DIH_REFRESH_MINUTES * 60ULL)
-#define RETRY_S           60ULL  // while there is nothing to show yet
-#define MAX_SLEEP_S       (CONFIG_DIH_MAX_SLEEP_HOURS * 3600LL)
-#define MIN_SLEEP_S       30LL
-#define CLOCK_VALID_AFTER 1704067200  // 2024-01-01, as in timekeeping.c
 #define BOOT_WIFI_WAIT_MS 15000
 
 // Kept in RTC memory across Deep-sleep so offline fallback survives sleep cycles.
 RTC_DATA_ATTR static planning_t s_planning;
 RTC_DATA_ATTR static bool s_have_planning;
 RTC_DATA_ATTR static char s_fetched_at[6];
+RTC_DATA_ATTR static bool s_offline;       // the last download failed
+RTC_DATA_ATTR static unsigned s_failures;  // failed downloads in a row
+RTC_DATA_ATTR static time_t s_next_fetch;  // 0 after a reset: download right away
 
 static planning_t s_fetched;  // fetch target, so a failure keeps the old planning
 
@@ -51,72 +50,44 @@ static void show_planning(int room_id, bool connected, bool offline)
     ui_planning(name, &s_planning, clock_ok ? now : NULL, offline, s_fetched_at);
 }
 
-// ---- Sleep schedule -----------------------------------------------------------
-
-static bool is_class_day(int wday)
+// Downloads the planning, with Wi-Fi on for as short as possible. Returns
+// whether Wi-Fi connected.
+static bool download(int room_id)
 {
-#if CONFIG_DIH_ACTIVE_WEEKENDS
-    (void)wday;
-    return true;
-#else
-    return wday != 0 && wday != 6;  // not Sunday or Saturday
-#endif
-}
-
-static bool in_class_hours(const struct tm *t)
-{
-    return is_class_day(t->tm_wday) && t->tm_hour >= CONFIG_DIH_ACTIVE_START_HOUR &&
-           t->tm_hour < CONFIG_DIH_ACTIVE_END_HOUR;
-}
-
-// Start of the next class hours strictly after `now`.
-static time_t next_class_hours_start(time_t now)
-{
-    struct tm t;
-    localtime_r(&now, &t);
-    for (int day = 0; day < 8; day++) {
-        struct tm c = t;
-        c.tm_mday += day;
-        c.tm_hour = CONFIG_DIH_ACTIVE_START_HOUR;
-        c.tm_min = c.tm_sec = 0;
-        c.tm_isdst = -1;
-        time_t start = mktime(&c);  // normalizes the date and fills tm_wday
-        if (start > now && is_class_day(c.tm_wday)) {
-            return start;
+    wifi_start();
+    bool connected = wifi_wait_connected(pdMS_TO_TICKS(BOOT_WIFI_WAIT_MS));
+    if (connected && planning_fetch(room_id, &s_fetched)) {
+        timekeeping_sync(s_fetched.server_time_us);
+        s_planning = s_fetched;
+        s_have_planning = true;
+        s_offline = false;
+        s_failures = 0;
+        char now[20];
+        if (timekeeping_now(now)) {
+            snprintf(s_fetched_at, sizeof s_fetched_at, "%.5s", now + 11);
         }
+    } else {
+        s_offline = true;
+        s_failures++;
     }
-    return now + MAX_SLEEP_S;
+    wifi_stop();
+    s_next_fetch = schedule_next_fetch(time(NULL), s_have_planning, s_failures, timekeeping_drift_known());
+    return connected;
 }
 
-// During class hours: the usual interval. Outside: until the next class hours,
-// capped so the clock and planning are resynced now and then.
-static uint64_t sleep_seconds(void)
+// The default log level is WARN, to keep the Wi-Fi driver quiet; these are ours.
+static void log_init(void)
 {
-    int64_t normal = s_have_planning ? REFRESH_S : RETRY_S;
-    time_t now = time(NULL);
-    if (now < CLOCK_VALID_AFTER) {
-        return normal;  // clock never set: can't tell the time of day
+    static const char *const tags[] = {"app", "epaper", "planning", "time", "ui"};
+    for (size_t i = 0; i < sizeof tags / sizeof tags[0]; i++) {
+        esp_log_level_set(tags[i], ESP_LOG_INFO);
     }
-    struct tm t;
-    localtime_r(&now, &t);
-    if (in_class_hours(&t)) {
-        return normal;
-    }
-    time_t wake = next_class_hours_start(now);
-    int64_t seconds = (int64_t)(wake - now);
-    if (seconds > MAX_SLEEP_S) {
-        seconds = MAX_SLEEP_S;
-    }
-    if (seconds < MIN_SLEEP_S) {
-        seconds = MIN_SLEEP_S;
-    }
-    return (uint64_t)seconds;
 }
 
 void app_run(void)
 {
-    // 1. Release Deep-sleep pin holds and power display VCC early while Wi-Fi initializes.
-    epaper_power_on();
+    log_init();
+    epaper_wake();
     timekeeping_init();
     ui_init();
 
@@ -128,32 +99,23 @@ void app_run(void)
         ESP_LOGI(TAG, "room %d (%s)", room->id, room->name);
     }
 
-    // 2. Fast Wi-Fi connect (cached BSSID/channel + optional Static IP) & fetch payload.
-    wifi_start();
-    bool connected = wifi_wait_connected(pdMS_TO_TICKS(BOOT_WIFI_WAIT_MS));
-    bool offline = false;
-    if (connected && planning_fetch(room_id, &s_fetched)) {
-        timekeeping_sync(s_fetched.server_time_us);
-        s_planning = s_fetched;
-        s_have_planning = true;
-        char now[20];
-        if (timekeeping_now(now)) {
-            snprintf(s_fetched_at, sizeof s_fetched_at, "%.5s", now + 11);
-        }
+    // 1. Download if it is time to. Otherwise this wake is for a course that
+    // starts or ends: the saved planning is enough, Wi-Fi stays off.
+    time_t now = time(NULL);
+    bool connected = false;
+    if (!s_have_planning || !schedule_clock_valid(now) || schedule_fetch_due(now, s_next_fetch)) {
+        connected = download(room_id);
     } else {
-        offline = true;
+        ESP_LOGI(TAG, "using the saved planning, Wi-Fi off");
     }
 
-    // 3. Kill Wi-Fi immediately before touching the display.
-    wifi_stop();
+    // 2. Refresh the display, only if its content changed.
+    show_planning(room_id, connected, s_offline);
 
-    // 4. Render & refresh display (Light-sleep on BUSY) only if content changed.
-    show_planning(room_id, connected, offline);
-
-    // 5. Cut display power, hold all pins LOW to prevent leakage, and Deep-sleep.
+    // 3. Hold the display pins (and cut its power if it has a switch), then Deep-sleep.
     epaper_power_off();
-    uint64_t sleep_s = sleep_seconds();
-    ESP_LOGI(TAG, "sleeping %llu s", sleep_s);
-    esp_sleep_enable_timer_wakeup(timekeeping_sleep_us(sleep_s * 1000000ULL));
+    int64_t sleep_s = schedule_sleep_seconds(time(NULL), s_next_fetch, s_have_planning ? &s_planning : NULL);
+    ESP_LOGI(TAG, "sleeping %lld s", sleep_s);
+    esp_sleep_enable_timer_wakeup(timekeeping_sleep_us((uint64_t)sleep_s * 1000000ULL));
     esp_deep_sleep_start();
 }

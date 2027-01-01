@@ -19,7 +19,10 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
 # The e-paper refresh blocks the UI task for a few seconds
 CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
 
+# Only warnings by default (the Wi-Fi driver is verbose), but keep INFO in the
+# firmware: main/app.c turns it on for our own messages.
 CONFIG_LOG_DEFAULT_LEVEL_WARN=y
+CONFIG_LOG_MAXIMUM_LEVEL_INFO=y
 # Coloured log levels in the monitor (off by default since ESP-IDF 5.5)
 CONFIG_LOG_COLORS=y
 CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
