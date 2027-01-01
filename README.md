@@ -155,8 +155,14 @@ Rebuild Container*.
 
 ### 4. Configurer le module
 
-Rien à renseigner pour le Wi-Fi : le module se connecte toujours au réseau
-ouvert `IoT` (fixé dans `main/wifi.c`).
+Rien à renseigner pour le Wi-Fi : par défaut, le module se connecte au réseau
+ouvert `IoT`.
+
+Pour tester sur un autre réseau (2,4 GHz), renseigner *Test network SSID* et
+*Test network password* dans `idf.py menuconfig` → *Dispositif d’Informations
+Horaire*, puis recompiler et flasher. Vider le SSID pour revenir à `IoT`. Ces
+valeurs restent dans `sdkconfig`, ignoré par git, mais sont en clair dans le
+firmware.
 
 `sdkconfig.defaults` n’est lu qu’à la création de `sdkconfig` : après l’avoir
 modifié, lancer `idf.py fullclean` (ou supprimer `sdkconfig`).
@@ -663,7 +669,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
 
 ## Remarques
 
-- **Le Wi-Fi** est toujours le réseau ouvert `IoT` de l’ESEO (sans mot de
-  passe), fixé dans `main/wifi.c`.
+- **Le Wi-Fi** est le réseau ouvert `IoT` de l’ESEO (sans mot de passe), sauf
+  si un réseau de test est renseigné dans menuconfig.
 - **Le pilote d’écran** a été porté en C sans avoir été testé sur la carte :
   si l’écran reste blanc, chercher `epaper: ... still busy` dans le journal.

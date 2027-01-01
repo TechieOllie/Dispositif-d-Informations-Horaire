@@ -1,6 +1,20 @@
 menu "Dispositif d'Informations Horaire"
 
     menu "Network"
+        config DIH_WIFI_SSID
+            string "Test network SSID (empty = IoT)"
+            default ""
+            help
+                Leave empty to join the school's open "IoT" network. Set it to
+                use another 2.4 GHz network on the bench.
+
+        config DIH_WIFI_PASSWORD
+            string "Test network password (empty = open network)"
+            default ""
+            help
+                WPA2 or WPA3 password of the test network. Saved in sdkconfig,
+                which git ignores, and in the firmware, in clear text.
+
         config DIH_WIFI_STATIC_IP
             bool "Use static IP (skip DHCP for faster connect)"
             default n
