@@ -10,7 +10,8 @@
   // "d:\espressif\...") breaks ROM addresses in backtraces, so it is pinned
   // here to the image's folder. Update it with the image (Dockerfile).
   "idf.customExtraVars": {
-    "ESP_ROM_ELF_DIR": "/opt/esp/tools/esp-rom-elfs/20241011/"
+    "ESP_ROM_ELF_DIR": "/opt/esp/tools/esp-rom-elfs/20241011/",
+    "IDF_TARGET": "esp32s3"
   },
   // No "idf.port" here: the default ("detect") applies, and a port set in
   // your *User* settings (e.g. the RFC2217 address on macOS) isn't overridden.
