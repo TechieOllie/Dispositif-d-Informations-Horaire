@@ -1,14 +1,25 @@
 menu "Dispositif d'Informations Horaire"
 
     menu "Network"
-        config DIH_WIFI_SSID
-            string "Wi-Fi SSID"
-            default ""
-        config DIH_WIFI_PASSWORD
-            string "Wi-Fi password"
-            default ""
-            help
-                Leave empty to connect to an open Wi-Fi network (no password).
+        config DIH_WIFI_STATIC_IP
+            bool "Use static IP (skip DHCP for faster connect)"
+            default n
+        config DIH_WIFI_IP
+            string "Static IPv4 address"
+            depends on DIH_WIFI_STATIC_IP
+            default "192.168.1.50"
+        config DIH_WIFI_NETMASK
+            string "Static netmask"
+            depends on DIH_WIFI_STATIC_IP
+            default "255.255.255.0"
+        config DIH_WIFI_GATEWAY
+            string "Static gateway"
+            depends on DIH_WIFI_STATIC_IP
+            default "192.168.1.1"
+        config DIH_WIFI_DNS
+            string "Static DNS server"
+            depends on DIH_WIFI_STATIC_IP
+            default "192.168.1.1"
         config DIH_TIMEZONE
             string "Time zone (POSIX TZ)"
             default "CET-1CEST,M3.5.0,M10.5.0/3"
@@ -24,10 +35,35 @@ menu "Dispositif d'Informations Horaire"
         config DIH_REFRESH_MINUTES
             int "Refresh interval (minutes)"
             range 1 1440
-            default 5
+            default 30
             help
-                How often the planning is fetched. The e-paper is only
-                redrawn when what it shows has changed.
+                How often the planning is fetched and the screen updated
+                during class hours: a course that starts or ends shows up to
+                this late. The e-paper is only redrawn when what it shows has
+                changed.
+        config DIH_ACTIVE_START_HOUR
+            int "Class hours start (hour, local time)"
+            range 0 23
+            default 8
+        config DIH_ACTIVE_END_HOUR
+            int "Class hours end (hour, local time)"
+            range 1 24
+            default 18
+            help
+                Outside class hours (and on weekends, unless enabled below)
+                the module sleeps until the next class hours, waking at least
+                every DIH_MAX_SLEEP_HOURS to resync the clock and planning.
+        config DIH_ACTIVE_WEEKENDS
+            bool "Saturdays and Sundays are class days"
+            default n
+        config DIH_MAX_SLEEP_HOURS
+            int "Longest sleep outside class hours (hours)"
+            range 1 72
+            default 4
+            help
+                The sleep timer drifts a little (RC oscillator), and the
+                planning may change: a wake at least this often keeps both
+                in check.
         config DIH_MENU_TIMEOUT_S
             int "Leave the maintenance menu after (seconds idle)"
             range 10 3600
@@ -36,18 +72,19 @@ menu "Dispositif d'Informations Horaire"
 
 
     menu "Buttons"
+        comment "Wired to GND, internal pull-ups. GPIO 0-21 can wake the S3 from Deep-sleep."
         config DIH_BUTTON_UP
             int "Up"
-            default 26
+            default 4
         config DIH_BUTTON_DOWN
             int "Down"
-            default 25
+            default 5
         config DIH_BUTTON_SELECT
             int "Select"
-            default 17
+            default 6
         config DIH_BUTTON_BACK
             int "Back"
-            default 16
+            default 21
     endmenu
 
 endmenu

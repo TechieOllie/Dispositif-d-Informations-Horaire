@@ -17,6 +17,7 @@ idf_component_register(
         esp_event
         esp_http_client
         esp_netif
+        esp_pm
         esp_timer
         esp_wifi
         json

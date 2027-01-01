@@ -13,7 +13,7 @@
 
 static const char *TAG = "epaper";
 
-#define EPAPER_HOST     SPI2_HOST
+#define EPAPER_HOST     SPI2_HOST  // FSPI on the ESP32-S3
 #define EPAPER_CLOCK_HZ (4 * 1000 * 1000)
 #define EPAPER_CHUNK    4000  // bytes per SPI transaction (DMA limit is 4092)
 #define BUSY_TIMEOUT_US (10 * 1000 * 1000)
@@ -78,7 +78,9 @@ static void command_bytes(uint8_t cmd, const uint8_t *data, size_t len)
 
 static void wait_busy(const char *what)
 {
-    // BUSY is low while the controller works.
+    // BUSY is low while the controller works. Plain polling: Light-sleep here
+    // corrupted the SPI transfers that follow (faint, shifted images), and the
+    // panel refreshes too rarely now for it to save anything worthwhile.
     int64_t start = esp_timer_get_time();
     while (gpio_get_level(CONFIG_EPAPER_BUSY) == 0) {
         if (esp_timer_get_time() - start > BUSY_TIMEOUT_US) {
@@ -130,6 +132,33 @@ static void deep_sleep(void)
     COMMAND(0x07, 0xA5);  // deep sleep; only a hardware reset wakes it
 }
 
+static const gpio_num_t s_hold_pins[] = {
+    CONFIG_EPAPER_MOSI,
+    CONFIG_EPAPER_CLK,
+    CONFIG_EPAPER_CS,
+    CONFIG_EPAPER_DC,
+    CONFIG_EPAPER_RST,
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    CONFIG_EPAPER_PWR_GPIO,
+#endif
+};
+
+void epaper_power_on(void)
+{
+    gpio_deep_sleep_hold_dis();
+    for (size_t i = 0; i < sizeof s_hold_pins / sizeof s_hold_pins[0]; i++) {
+        gpio_hold_dis(s_hold_pins[i]);
+    }
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    gpio_set_direction(CONFIG_EPAPER_PWR_GPIO, GPIO_MODE_OUTPUT);
+#if CONFIG_EPAPER_PWR_ACTIVE_LOW
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 0);
+#else
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 1);
+#endif
+#endif
+}
+
 esp_err_t epaper_init(void)
 {
     const gpio_config_t outputs = {
@@ -165,7 +194,8 @@ esp_err_t epaper_init(void)
     };
     ESP_RETURN_ON_ERROR(spi_bus_add_device(EPAPER_HOST, &dev, &s_spi), TAG, "spi device");
 
-    memset(s_framebuffer, 0xFF, sizeof s_framebuffer);
+    // No framebuffer clear here: the UI draws first and only then initializes the
+    // display (lazily, when the picture changed), so clearing would blank it.
     return ESP_OK;
 }
 
@@ -177,12 +207,63 @@ uint8_t *epaper_framebuffer(void)
 esp_err_t epaper_update(void)
 {
     int64_t start = esp_timer_get_time();
+    // Hold the bus (and with it the APB clock lock under power management) for
+    // the whole update, so the SPI clock can't change between transfers.
+    ESP_RETURN_ON_ERROR(spi_device_acquire_bus(s_spi, portMAX_DELAY), TAG, "spi acquire");
     wake_up();
     command(0x13);  // new image
     send(s_framebuffer, sizeof s_framebuffer, false);
     command(0x12);  // refresh
     wait_busy("refresh");
     deep_sleep();
+    spi_device_release_bus(s_spi);
     ESP_LOGI(TAG, "refreshed in %lld ms", (esp_timer_get_time() - start) / 1000);
     return ESP_OK;
+}
+
+void epaper_power_off(void)
+{
+    if (s_spi) {
+        spi_bus_remove_device(s_spi);
+        spi_bus_free(EPAPER_HOST);
+        s_spi = NULL;
+    }
+    const gpio_config_t out = {
+        .pin_bit_mask = BIT64(CONFIG_EPAPER_MOSI) | BIT64(CONFIG_EPAPER_CLK) |
+                        BIT64(CONFIG_EPAPER_CS) | BIT64(CONFIG_EPAPER_DC) |
+                        BIT64(CONFIG_EPAPER_RST),
+        .mode = GPIO_MODE_OUTPUT,
+    };
+    gpio_config(&out);
+    gpio_set_level(CONFIG_EPAPER_MOSI, 0);
+    gpio_set_level(CONFIG_EPAPER_CLK, 0);
+    gpio_set_level(CONFIG_EPAPER_DC, 0);
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    // VCC is cut below: every line LOW so nothing back-powers the panel.
+    gpio_set_level(CONFIG_EPAPER_CS, 0);
+    gpio_set_level(CONFIG_EPAPER_RST, 0);
+#else
+    // Panel stays powered: keep CS deselected and RST released, so the controller
+    // stays in its own deep sleep and no current flows through board pull-ups.
+    gpio_set_level(CONFIG_EPAPER_CS, 1);
+    gpio_set_level(CONFIG_EPAPER_RST, 1);
+#endif
+
+    // Disable BUSY pull-up so it cannot back-power an unpowered panel.
+    gpio_pullup_dis(CONFIG_EPAPER_BUSY);
+    gpio_set_direction(CONFIG_EPAPER_BUSY, GPIO_MODE_INPUT);
+
+#if CONFIG_EPAPER_PWR_GPIO >= 0
+    gpio_set_direction(CONFIG_EPAPER_PWR_GPIO, GPIO_MODE_OUTPUT);
+#if CONFIG_EPAPER_PWR_ACTIVE_LOW
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 1);
+#else
+    gpio_set_level(CONFIG_EPAPER_PWR_GPIO, 0);
+#endif
+#endif
+
+    for (size_t i = 0; i < sizeof s_hold_pins / sizeof s_hold_pins[0]; i++) {
+        gpio_hold_en(s_hold_pins[i]);
+    }
+    gpio_deep_sleep_hold_en();
 }

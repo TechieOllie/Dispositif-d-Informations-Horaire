@@ -5,6 +5,7 @@
 
 #include "epaper.h"
 #include "esp_log.h"
+#include "nvs.h"
 #include "gfx.h"
 #include "text.h"
 
@@ -19,19 +20,61 @@ static const char *TAG = "ui";
 #define LIST_ROW  26
 #define LIST_ROWS 9
 
-// What is on the panel now, to skip refreshes that wouldn't change anything.
-static uint8_t s_shown[EPAPER_BUFFER_SIZE];
-static bool s_shown_valid;
+// Hash of what is on the panel now. The panel keeps its image without power,
+// so the hash is kept in NVS: an unchanged screen is left alone after a
+// Deep-sleep wake, a reset or a power cut alike. Written only on a refresh.
+#define NVS_NAMESPACE "dih"
+#define NVS_KEY_SHOWN "shown_hash"
+
+static bool shown_hash_get(uint64_t *hash)
+{
+    nvs_handle_t nvs;
+    if (nvs_open(NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) {
+        return false;
+    }
+    bool ok = nvs_get_u64(nvs, NVS_KEY_SHOWN, hash) == ESP_OK;
+    nvs_close(nvs);
+    return ok;
+}
+
+static void shown_hash_set(uint64_t hash, bool valid)
+{
+    nvs_handle_t nvs;
+    if (nvs_open(NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) {
+        return;
+    }
+    esp_err_t err = valid ? nvs_set_u64(nvs, NVS_KEY_SHOWN, hash) : nvs_erase_key(nvs, NVS_KEY_SHOWN);
+    if (err == ESP_OK || err == ESP_ERR_NVS_NOT_FOUND) {
+        nvs_commit(nvs);
+    }
+    nvs_close(nvs);
+}
+
+static uint64_t hash_framebuffer(const uint8_t *fb, size_t len)
+{
+    uint64_t h = 14695981039346656037ULL;
+    for (size_t i = 0; i < len; i++) {
+        h ^= fb[i];
+        h *= 1099511628211ULL;
+    }
+    return h;
+}
 
 static void present(void)
 {
     const uint8_t *fb = epaper_framebuffer();
-    if (s_shown_valid && memcmp(fb, s_shown, sizeof s_shown) == 0) {
+    uint64_t hash = hash_framebuffer(fb, EPAPER_BUFFER_SIZE);
+    uint64_t shown;
+    if (shown_hash_get(&shown) && hash == shown) {
+        ESP_LOGI(TAG, "screen unchanged, no refresh");
         return;
     }
-    epaper_update();
-    memcpy(s_shown, fb, sizeof s_shown);
-    s_shown_valid = true;
+    if (epaper_init() != ESP_OK || epaper_update() != ESP_OK) {
+        ESP_LOGE(TAG, "display update failed");
+        shown_hash_set(0, false);  // try again next wake
+        return;
+    }
+    shown_hash_set(hash, true);
 }
 
 static void text_fit(int x, int y, const char *text, int scale, size_t cols, gfx_color_t color)
@@ -50,7 +93,7 @@ static void centered_fit(int y, const char *text, int scale)
 
 void ui_init(void)
 {
-    ESP_ERROR_CHECK(epaper_init());
+    // SPI is initialized lazily in present() only when the display needs an update.
 }
 
 void ui_maintenance(void)

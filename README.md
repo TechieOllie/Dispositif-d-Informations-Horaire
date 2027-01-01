@@ -4,7 +4,7 @@ Le **Dispositif d’Informations Horaire** (DIH) est un module destiné à
 afficher l’emploi du temps de la salle de l’ESEO devant laquelle il est
 placé. Le projet s’appelait auparavant *WhatHereWhen*.
 
-Firmware en C pour un ESP32-WROOM-32D avec un écran e-paper 4,2", un lecteur
+Firmware en C pour un ESP32-S3-WROOM-1 avec un écran e-paper 4,2", un lecteur
 RFID RC522 et quatre boutons. Il reprend le projet
 [AgenDynamics](https://github.com/Ben11rabe/AgenDynamics) de l’équipe
 précédente (même matériel, même API de planning), réécrit en ESP-IDF pur :
@@ -30,8 +30,10 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 
 - Affiche le **cours en cours** (ou *SALLE LIBRE* jusqu’au prochain) et le
   **cours suivant** de la salle, depuis l’API de planning de l’ESEO,
-  rafraîchis toutes les 5 min. L’écran n’est redessiné que si ce qu’il
-  affiche change.
+  rechargés toutes les 30 min pendant les heures de cours (8 h–18 h en
+  semaine, réglable). La nuit et le week-end, le module dort jusqu’aux
+  prochaines heures de cours (réveil au moins toutes les 4 h). L’écran n’est
+  redessiné que si ce qu’il affiche change.
 - La salle se choisit sur le module : on passe un **badge administrateur**,
   puis on choisit bâtiment → étage → salle avec les boutons. Le choix est
   enregistré en flash et survit aux coupures de courant.
@@ -42,13 +44,26 @@ voir [Projet d’origine](#projet-dorigine--agendynamics).
 
 | Composant | Signal | GPIO |
 | --- | --- | --- |
-| Écran e-paper GDEW042T2 (SPI2/HSPI) | MOSI / CLK / CS | 13 / 14 / 15 |
-| | DC / RST / BUSY | 32 / 27 / 33 |
-| RC522 (SPI3/VSPI) | MISO / MOSI / SCK / SDA | 19 / 23 / 18 / 5 |
+| Écran e-paper GDEW042T2 (SPI2/FSPI) | MOSI / CLK / CS | 11 / 12 / 10 |
+| | DC / RST / BUSY | 9 / 8 / 7 |
+| RC522 (SPI3) | MISO / MOSI / SCK / SDA | 18 / 17 / 16 / 15 |
 | | RST | non utilisé (reset logiciel) ; à régler dans menuconfig s’il est câblé |
-| Boutons (vers GND, pull-ups internes) | Haut / Bas / Valider / Retour | 26 / 25 / 17 / 16 |
+| Boutons (vers GND, pull-ups internes) | Haut / Bas / Valider / Retour | 4 / 5 / 6 / 21 |
 
 Toutes les broches se changent dans `idf.py menuconfig`.
+
+Broches à **ne pas utiliser** sur l’ESP32-S3-WROOM-1 :
+
+- **GPIO 26 à 32** : reliées à la flash ; **33 à 37** aussi sur les modules à
+  PSRAM octale (variantes R8) ; les GPIO 22 à 25 n’existent pas. Le câblage
+  de l’ancienne carte ESP32 (DC 32, BUSY 33, RST 27, boutons 25/26) ne se
+  reprend donc pas tel quel.
+- **GPIO 19 / 20** : USB natif (journal, flash et JTAG sans sonde).
+- **GPIO 43 / 44** : UART0 (journal et flash par le convertisseur USB-série).
+- **GPIO 0, 3, 45, 46** : broches de démarrage (*strapping*).
+
+L’écran utilise les broches IO_MUX du bus FSPI (10/11/12), et les boutons
+des GPIO 0–21 : seules celles-ci peuvent réveiller le S3 du Deep-sleep.
 
 ## Installer l’environnement
 
@@ -122,16 +137,14 @@ Rebuild Container*.
 
 ### 4. Configurer le module
 
-```bash
-cp sdkconfig.defaults.local.example sdkconfig.defaults.local
-```
+Rien à renseigner pour le Wi-Fi : le module se connecte toujours au réseau
+ouvert `IoT` (fixé dans `main/wifi.c`).
 
-Y renseigner le réseau Wi-Fi et les UID des badges administrateur. Ce fichier
-est ignoré par git : les mots de passe ne finissent pas dans le dépôt.
+`sdkconfig.defaults` n’est lu qu’à la création de `sdkconfig` : après l’avoir
+modifié, lancer `idf.py fullclean` (ou supprimer `sdkconfig`).
 
-Les fichiers `sdkconfig.defaults*` ne sont lus qu’à la création de
-`sdkconfig` : après les avoir modifiés, lancer `idf.py fullclean` (ou
-supprimer `sdkconfig`).
+En venant d’une copie compilée pour l’ancien ESP32, changer de cible une
+fois : `idf.py set-target esp32s3` (recrée `sdkconfig` et vide `build/`).
 
 ### 5. Compiler et flasher
 
@@ -160,7 +173,7 @@ installées automatiquement (`.devcontainer/devcontainer.json`) :
 - **clangd** (`llvm-vs-code-extensions.vscode-clangd`) : autocomplétion,
   navigation et erreurs en direct. clangd est dans l’image : c’est celui
   d’Espressif (`esp-clang`), le seul qui connaît l’architecture Xtensa de
-  l’ESP32 ; un clangd standard échoue sur chaque fichier. Refuser si
+  l’ESP32-S3 ; un clangd standard échoue sur chaque fichier. Refuser si
   l’extension propose d’en télécharger un.
 
 **Compiler une fois** (`Ctrl+E` `B` ou `Ctrl+Shift+B`) : clangd lit
@@ -233,9 +246,82 @@ l’extension.
 
 ## Port série (UART)
 
-La carte est reliée au PC par son USB, qui est aussi le port série (UART0 à
-115200 bauds) : c’est par là qu’on flashe et qu’on lit le journal
-(`ESP_LOGI`…).
+L’ESP32-S3 a deux ports série, et le journal (`ESP_LOGI`…) sort sur les deux :
+
+- **l’USB intégré** (USB-Serial/JTAG, GPIO 19/20, `/dev/ttyACM0`) : c’est par
+  là qu’on **flashe**. Il disparaît à chaque Deep-sleep (le module ne reste
+  éveillé que quelques secondes toutes les 30 min : appuyer sur **RST** pour
+  le réveiller) et le journal s’y arrête quand le Wi-Fi s’éteint, avant
+  l’écran : il manque la fin de chaque réveil ;
+- **l’UART0** (GPIO 43/44, 115200 bauds, `/dev/ttyUSB0`), par un adaptateur
+  USB-série : c’est là qu’on lit le **journal complet**, jusqu’à
+  `refreshed in … ms` et `sleeping … s`.
+
+### Câbler l’adaptateur USB-série (CH340, CP2102…)
+
+| Adaptateur | ESP32-S3 |
+| --- | --- |
+| RX | GPIO 43 (TX de l’ESP32-S3) |
+| TX | GPIO 44 (RX de l’ESP32-S3) |
+| GND | GND |
+
+- **RX et TX se croisent** : le RX de l’adaptateur va sur le TX de l’ESP32-S3.
+  Câblés RX→RX / TX→TX, on ne reçoit rien du tout.
+- Logique **3,3 V** : mettre le cavalier 5V/3V3 de l’adaptateur sur 3V3 :
+  les GPIO 43/44 ne supportent pas 5 V.
+- **Alimentation** : si la carte a son câble USB branché, ne relier **ni VCC
+  ni 5V** de l’adaptateur, seulement RX, TX et GND. Pour alimenter la carte par
+  l’adaptateur seul, relier son **5V** à la broche **5V** de la carte (son
+  régulateur fait le 3,3 V). Jamais son **VCC** ni son 3V3 : c’est le
+  petit régulateur interne du CH340/CH341 (quelques dizaines de mA), et la
+  carte redémarre dès que le Wi-Fi émet (pics de 300 à 500 mA). Jamais non
+  plus le 5V de l’adaptateur **et** le câble USB de la carte en même temps.
+- Sans fils EN/IO0, l’adaptateur ne redémarre pas la carte tout seul : pour
+  flasher par lui, voir [plus bas](#flasher-par-ladaptateur).
+
+Pour lire le journal avec [tio](https://github.com/tio/tio) (`Ctrl+T` `Q`
+pour quitter), puis appuyer sur **RST** :
+
+```bash
+tio -b 115200 /dev/serial/by-id/usb-1a86_USB2.0-Serial-if00-port0   # CH340
+```
+
+Le chemin `/dev/serial/by-id/…` reste le même quel que soit l’ordre de
+branchement ; `ls /dev/serial/by-id/` donne celui de votre adaptateur.
+`idf.py -p /dev/ttyUSB0 monitor` marche aussi, avec les fichier:ligne des
+plantages.
+
+### Flasher par l’adaptateur
+
+L’USB intégré reste le plus simple (la carte se redémarre toute seule). Sans
+lui, par exemple quand l’adaptateur alimente la carte :
+
+1. **Fermer `tio`** ou le moniteur : un seul programme à la fois sur le port.
+2. **Mode téléchargement** : maintenir **BOOT**, appuyer puis relâcher
+   **RST**, relâcher **BOOT**. La carte attend alors d’être flashée, et ne
+   s’endort pas.
+3. **Flasher** :
+
+   ```bash
+   idf.py -p /dev/ttyUSB0 flash
+   ```
+
+   ou, directement avec esptool :
+
+   ```bash
+   cd build
+   python -m esptool --chip esp32s3 -p /dev/ttyUSB0 -b 460800 \
+     --before no_reset --after no_reset write_flash @flash_args
+   ```
+
+   (`-b 115200` en cas d’erreurs de transfert.)
+4. **Appuyer sur RST** pour lancer le programme, puis rouvrir le moniteur.
+
+*No serial data received* : la carte n’est pas en mode téléchargement
+(refaire l’étape 2), le port est encore ouvert ailleurs, ou le TX de
+l’adaptateur n’est pas sur la GPIO 44.
+
+### Moniteurs
 
 - **Dans VS Code** : `Ctrl+E` `P` (*ESP-IDF: Select Port to Use*), puis
   `Ctrl+E` `M` (*ESP-IDF: Monitor Device*). Le moniteur s’ouvre dans un
@@ -249,7 +335,7 @@ La carte est reliée au PC par son USB, qui est aussi le port série (UART0 à
   brut : `python -m serial.tools.miniterm /dev/ttyUSB0 115200` (`Ctrl+]`
   pour quitter).
 
-Le port s’appelle `/dev/ttyUSB0` (puce CP210x ou CH340) ou `/dev/ttyACM0`.
+### Accès aux ports depuis le conteneur
 
 **Linux** : rien à faire. Le conteneur voit le `/dev` de la machine, même
 pour une carte branchée après son démarrage.
@@ -259,7 +345,8 @@ pour une carte branchée après son démarrage.
 administrateur, à chaque branchement :
 
 ```powershell
-usbipd list                    # repérer le BUSID du CP210x / CH340
+usbipd list                    # repérer les BUSID : « USB JTAG/serial debug unit » (l’ESP32-S3) et le CH340 / CP210x
+                               # bind + attach pour chacun des deux
 usbipd bind --busid 1-4        # une seule fois par périphérique
 usbipd attach --wsl --busid 1-4
 ```
@@ -308,34 +395,29 @@ Panic handler behaviour* → *GDBStub on panic*. `idf.py monitor` (ou
 GDB tout seul sur le plantage, par le même câble USB. Ne pas laisser ce
 réglage sur un module installé : il resterait bloqué au lieu de redémarrer.
 
-### Pas à pas : JTAG avec une ESP-Prog
+### Pas à pas : JTAG par l’USB intégré
 
 Pour poser des points d’arrêt, avancer pas à pas et lire les variables
-pendant que le programme tourne, il faut une sonde JTAG externe :
-l’ESP32 classique n’en a pas d’intégrée. La plus simple est l’**ESP-Prog**
-d’Espressif. Sous Linux et Windows uniquement : le conteneur ne voit pas
-l’USB sur Mac.
+pendant que le programme tourne, l’ESP32-S3 n’a besoin d’**aucune sonde** :
+son USB-Serial/JTAG intégré (GPIO 19 et 20, le port *USB* d’une DevKitC-1)
+fait aussi JTAG. Aucune broche n’est partagée avec l’écran. Sous Linux et
+Windows uniquement : le conteneur ne voit pas l’USB sur Mac.
 
-> ⚠️ **Conflit de broches** : le JTAG de l’ESP32 utilise toujours les
-> **GPIO 12, 13, 14 et 15**, et l’écran e-paper utilise déjà les **GPIO 13,
-> 14 et 15**. Le débogage JTAG ne marche donc **qu’écran débranché**, ou sur
-> une future version du PCB qui déplace l’écran sur d’autres broches. À
-> savoir avant d’acheter une ESP-Prog.
-
-Câblage (connecteur JTAG de l’ESP-Prog → ESP32) : TMS → GPIO14, TCK → GPIO13,
-TDO → GPIO15, TDI → GPIO12, GND → GND.
-
-1. **Sur la machine** (pas dans le conteneur), autoriser l’accès à la sonde
+1. **Sur la machine** (pas dans le conteneur), autoriser l’accès au port JTAG
    avec les règles udev d’OpenOCD :
    - NixOS : `services.udev.packages = [ pkgs.openocd ];`
    - autres Linux : le fichier est fourni dans le projet,
      `sudo cp .devcontainer/60-openocd.rules /etc/udev/rules.d/`, puis
-     `sudo udevadm control --reload` et rebrancher la sonde.
+     `sudo udevadm control --reload` et rebrancher la carte.
 2. **Flasher** le programme (`Ctrl+E` `F`).
-3. **Lancer le débogage** : `F5`, configuration *Debug (JTAG, ESP-Prog)*
+3. **Lancer le débogage** : `F5`, configuration *Debug (JTAG, USB)*
    (`.vscode/launch.json`). L’extension démarre OpenOCD avec
-   `board/esp32-wrover-kit-3.3v.cfg` (interface FT2232 de l’ESP-Prog + cible
-   ESP32) et y attache GDB.
+   `board/esp32s3-builtin.cfg` et y attache GDB.
+
+> ⚠️ Le Deep-sleep coupe l’USB intégré : la session JTAG (et le port
+> `/dev/ttyACM0`) disparaît à chaque mise en veille. Pour déboguer, poser un
+> point d’arrêt avant `esp_deep_sleep_start()` dans `main/app.c`, ou suivre
+> le journal par le port *UART*.
 
 Sans l’extension : `idf.py openocd` dans un terminal du conteneur, puis
 `idf.py gdb` dans un autre.
@@ -411,9 +493,8 @@ git commit -m "Afficher « salle libre » entre deux cours"
 
 Des commits petits et un message qui dit *ce que* fait le changement. On
 compile (`idf.py build`) avant de committer. `sdkconfig`,
-`sdkconfig.defaults.local`, `build/` et les dumps de flash sont ignorés par
-git : ils ne doivent jamais être ajoutés à la main (ils peuvent contenir des
-mots de passe Wi-Fi).
+`build/` et les dumps de flash sont ignorés par git : ils ne doivent jamais
+être ajoutés à la main (les dumps contiennent un mot de passe Wi-Fi).
 
 ### 4. Rester à jour avec `main`
 
@@ -498,14 +579,16 @@ reçoit du XML (`<EventList>`), le firmware envoie
 
 ```json
 {"Salle": "D002 - JEANNETEAU (350)", "Code": "OK", "Erreur": "",
- "UnixTimeStamp": 1796204898,
+ "Date": "2026-12-02T08:08:18.123+01:00", "UnixTimeStamp": 1796204898,
  "LesCours": [{"Debut": "2026-12-02T08:00:00", "Fin": "2026-12-02T09:00:00",
                "Libelle": "Web - Cours magistral Groupe 2",
                "Professeurs": "BELLIARD Claire", "Groupes": "E3e-Angers B",
                "CodeType": "COU"}]}
 ```
 
-Le module règle son horloge sur `UnixTimeStamp` : pas besoin de NTP.
+Le module règle son horloge sur `Date` : pas besoin de NTP. `UnixTimeStamp`
+est faux : c’est l’heure locale comptée comme si c’était l’UTC (1 h d’avance
+en hiver, 2 h en été).
 
 ## Projet d’origine : AgenDynamics
 
@@ -551,7 +634,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
   entrée de l’API était toujours affichée comme cours actuel.
 - **La liste des salles est filtrée** par bâtiment et étage ; avant, elle
   faisait défiler les 85 salles.
-- **Rafraîchissement toutes les 5 min** ; avant, toutes les 5 h
+- **Rafraîchissement toutes les 30 min** ; avant, toutes les 5 h
   (`pdMS_TO_TICKS(18000000)` à 100 Hz, alors que le commentaire disait 30 s).
 - **Des champs manquants dans le JSON** ne font plus planter le module.
 - **Le Wi-Fi se reconnecte** tout seul après une coupure.
@@ -561,8 +644,7 @@ DIH ne sert plus que de préfixe court dans le code (réglages
 
 ## Remarques
 
-- **Le Wi-Fi de l’ESEO** est peut-être en WPA2-Entreprise. Ce firmware ne
-  gère que les réseaux ouverts (sans mot de passe) et le WPA2-Personnel
-  (SSID + mot de passe).
+- **Le Wi-Fi** est toujours le réseau ouvert `IoT` de l’ESEO (sans mot de
+  passe), fixé dans `main/wifi.c`.
 - **Le pilote d’écran** a été porté en C sans avoir été testé sur la carte :
   si l’écran reste blanc, chercher `epaper: ... still busy` dans le journal.

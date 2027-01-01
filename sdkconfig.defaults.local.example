@@ -1,7 +1,0 @@
-# Copy to sdkconfig.defaults.local (git-ignored) and fill in.
-# Then `idf.py fullclean build` (defaults are only read when sdkconfig is created).
-
-CONFIG_DIH_WIFI_SSID="my-network"
-# Leave empty for an open network (no password).
-CONFIG_DIH_WIFI_PASSWORD=""
-
