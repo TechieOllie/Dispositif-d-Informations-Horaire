@@ -16,7 +16,8 @@
 // until epaper_init().
 void epaper_wake(void);
 
-// Powers the panel, sets up SPI2 and the control pins. Only needed before an update.
+// Powers the panel, sets up SPI2 and the control pins. Only needed before an update;
+// does nothing when already done.
 esp_err_t epaper_init(void);
 
 // 1 bit per pixel, rows of 50 bytes, MSB = leftmost pixel, 1 = white.

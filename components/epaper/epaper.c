@@ -189,6 +189,9 @@ void epaper_wake(void)
 
 esp_err_t epaper_init(void)
 {
+    if (s_spi) {
+        return ESP_OK;  // already up: a second update in the same run
+    }
     // Levels first, then outputs, then release the holds: a LOW glitch on RST
     // would wake the controller from its deep sleep.
     gpio_set_level(CONFIG_EPAPER_CS, 1);
